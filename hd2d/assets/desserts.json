@@ -1,0 +1,1707 @@
+[
+  {
+    "id": "caramel",
+    "name": "焦糖布丁",
+    "chapter": "橱窗初见",
+    "theme": "焦糖摇摆",
+    "levels": [
+      1,
+      2,
+      3
+    ],
+    "shape": "pudding",
+    "shapeLabel": "宽底细瓣布丁",
+    "size": [
+      1.02,
+      1.02,
+      1.02
+    ],
+    "flutes": 10,
+    "color": "#f8cd87",
+    "colorLabel": "奶油黄、奶桃色暗部与琥珀焦糖",
+    "material": {
+      "roughness": 0.36,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": {
+      "kind": "caramel",
+      "color": "#bc5421",
+      "edge": "#e58d45",
+      "layer": 0.038,
+      "depth": 0.19,
+      "roughness": 0.11,
+      "transmission": 0.26,
+      "thickness": 0.26
+    },
+    "inclusions": [],
+    "toppings": [],
+    "toppingsLabel": "焦糖湿釉，无固定装饰",
+    "toppingActions": [],
+    "chapterIndex": 1,
+    "palette": {
+      "body": [
+        "#80486b",
+        "#a3647a",
+        "#c98283",
+        "#df9a85",
+        "#efb184",
+        "#f7c28c",
+        "#fbd29f",
+        "#ffdfaa",
+        "#ffe6b5",
+        "#ffefce",
+        "#fff4dc",
+        "#fff9ed"
+      ],
+      "glaze": [
+        "#64314f",
+        "#7e3a55",
+        "#984356",
+        "#ab4d49",
+        "#bc593e",
+        "#ca6539",
+        "#d87740",
+        "#e58a46",
+        "#f09c56",
+        "#ffb96d",
+        "#ffdaa1",
+        "#fff6dc"
+      ]
+    }
+  },
+  {
+    "id": "strawberry",
+    "name": "草莓奶冻",
+    "chapter": "橱窗初见",
+    "theme": "焦糖摇摆",
+    "levels": [
+      4,
+      5,
+      6
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣奶冻",
+    "size": [
+      0.96,
+      0.93,
+      0.96
+    ],
+    "flutes": 10,
+    "color": "#fac2cd",
+    "colorLabel": "半透明乳粉、草莓切片与红果酱",
+    "material": {
+      "roughness": 0.38,
+      "transmission": 0.25,
+      "opacity": 0.77
+    },
+    "glaze": {
+      "kind": "jam",
+      "color": "#d82f3d",
+      "edge": "#f26c68",
+      "layer": 0.025,
+      "depth": 0.11,
+      "roughness": 0.19,
+      "transmission": 0.12,
+      "thickness": 0.16
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#c9314c",
+        "count": 31,
+        "radius": 0.032
+      },
+      {
+        "kind": "strawberrySlice",
+        "at": [
+          -0.3,
+          0.36,
+          0.66
+        ],
+        "scale": [
+          0.29,
+          0.3,
+          0.09
+        ],
+        "pose": [
+          -0.14,
+          0.32,
+          -0.27
+        ]
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "strawberrySlice",
+        "at": [
+          -0.17,
+          0.24,
+          0.13
+        ],
+        "scale": [
+          0.34,
+          0.27,
+          0.2
+        ],
+        "pose": [
+          -0.64,
+          0.38,
+          -0.35
+        ],
+        "leaves": true
+      },
+      {
+        "kind": "strawberry",
+        "at": [
+          0.37,
+          0.13,
+          0.12
+        ],
+        "scale": [
+          0.18,
+          0.17,
+          0.16
+        ],
+        "pose": [
+          -0.83,
+          0.23,
+          0.7
+        ]
+      }
+    ],
+    "toppingsLabel": "立起的草莓切片、整粒草莓与果蒂",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 1,
+    "palette": {
+      "body": [
+        "#75375f",
+        "#944570",
+        "#b45a82",
+        "#cf7093",
+        "#e486a4",
+        "#ee9ab1",
+        "#f6aabd",
+        "#fbb9c6",
+        "#ffc9d0",
+        "#ffe0dc",
+        "#fff0e7",
+        "#fff9ef"
+      ],
+      "glaze": [
+        "#6c254f",
+        "#922549",
+        "#aa2747",
+        "#be2945",
+        "#cc3044",
+        "#dd3950",
+        "#eb495b",
+        "#f25e6b",
+        "#f9797a",
+        "#ffa08f",
+        "#ffd2ae",
+        "#fff1d6"
+      ]
+    }
+  },
+  {
+    "id": "matcha",
+    "name": "抹茶布丁",
+    "chapter": "橱窗初见",
+    "theme": "焦糖摇摆",
+    "levels": [
+      7,
+      8,
+      9
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣布丁",
+    "size": [
+      0.97,
+      0.95,
+      0.97
+    ],
+    "flutes": 10,
+    "color": "#adbd6b",
+    "colorLabel": "浓叶绿、深绿抹茶粉",
+    "material": {
+      "roughness": 0.46,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": {
+      "kind": "matcha",
+      "color": "#6c812b",
+      "edge": "#9aa93b",
+      "layer": 0.015,
+      "depth": 0.072,
+      "roughness": 0.59,
+      "transmission": 0,
+      "thickness": 0.11,
+      "powder": {
+        "color": "#435321",
+        "count": 260,
+        "radius": 0.016
+      }
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#5d702a",
+        "count": 130,
+        "radius": 0.009
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "cream",
+        "at": [
+          0,
+          0.025,
+          0.02
+        ],
+        "scale": [
+          0.34,
+          0.31,
+          0.32
+        ]
+      },
+      {
+        "kind": "mint",
+        "at": [
+          0.08,
+          0.255,
+          -0.02
+        ],
+        "scale": [
+          0.4,
+          0.42,
+          0.4
+        ]
+      }
+    ],
+    "toppingsLabel": "抹茶粉、奶油旋纹与叶片",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 1,
+    "palette": {
+      "body": [
+        "#80506f",
+        "#8b6a6e",
+        "#94806d",
+        "#9b926d",
+        "#a2a26c",
+        "#a7ae6c",
+        "#abb86b",
+        "#adbd6b",
+        "#bcc780",
+        "#c9d092",
+        "#ddddae",
+        "#f7efd3"
+      ],
+      "glaze": [
+        "#80506f",
+        "#7b5c5f",
+        "#776651",
+        "#746e46",
+        "#71753c",
+        "#6f7a35",
+        "#6d7f2e",
+        "#6c812b",
+        "#86964b",
+        "#9ea868",
+        "#c1c493",
+        "#f0e9cd"
+      ]
+    }
+  },
+  {
+    "id": "peach",
+    "name": "蜜桃奶冻",
+    "chapter": "果香花园",
+    "theme": "果冻弹珠",
+    "levels": [
+      10,
+      11,
+      12
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣奶冻",
+    "size": [
+      0.97,
+      0.92,
+      0.97
+    ],
+    "flutes": 10,
+    "color": "#ffd1b4",
+    "colorLabel": "浅杏桃色、透明桃橙果酱",
+    "material": {
+      "roughness": 0.36,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": {
+      "kind": "jam",
+      "color": "#ee8f4a",
+      "edge": "#ffbc86",
+      "layer": 0.027,
+      "depth": 0.12,
+      "roughness": 0.16,
+      "transmission": 0.24,
+      "thickness": 0.18
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#e18155",
+        "count": 27,
+        "radius": 0.038
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "peachSlice",
+        "at": [
+          0.105,
+          0.21,
+          0.02
+        ],
+        "scale": [
+          0.52,
+          0.37,
+          0.18
+        ],
+        "pose": [
+          -0.45,
+          0.28,
+          -0.53
+        ]
+      },
+      {
+        "kind": "mint",
+        "at": [
+          -0.32,
+          0.056,
+          0.2
+        ],
+        "scale": [
+          0.26,
+          0.23,
+          0.26
+        ]
+      }
+    ],
+    "toppingsLabel": "带粉红果皮的桃瓣与薄荷",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 2,
+    "palette": {
+      "body": [
+        "#733b61",
+        "#995477",
+        "#bd6e87",
+        "#d98896",
+        "#ec9ea2",
+        "#f6afaa",
+        "#fbbcb1",
+        "#ffccb7",
+        "#ffdabf",
+        "#ffe7cd",
+        "#fff2df",
+        "#fff9ee"
+      ],
+      "glaze": [
+        "#743653",
+        "#984558",
+        "#b85455",
+        "#cf6450",
+        "#df764d",
+        "#ed894c",
+        "#f69a55",
+        "#fdad64",
+        "#ffbe78",
+        "#ffd58f",
+        "#ffe8b2",
+        "#fff6d8"
+      ]
+    }
+  },
+  {
+    "id": "vanilla",
+    "name": "香草奶冻",
+    "chapter": "果香花园",
+    "theme": "果冻弹珠",
+    "levels": [
+      13,
+      14,
+      15
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣奶冻",
+    "size": [
+      0.96,
+      0.98,
+      0.96
+    ],
+    "flutes": 10,
+    "color": "#fae8c3",
+    "colorLabel": "淡奶油色、细香草籽",
+    "material": {
+      "roughness": 0.39,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": {
+      "kind": "cream",
+      "color": "#f8e8bd",
+      "edge": "#fff1d6",
+      "layer": 0.018,
+      "depth": 0.072,
+      "roughness": 0.23,
+      "transmission": 0.06,
+      "thickness": 0.13
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#8f6651",
+        "count": 101,
+        "radius": 0.008
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "cream",
+        "at": [
+          0.03,
+          0.008,
+          0
+        ],
+        "scale": [
+          0.43,
+          0.15,
+          0.35
+        ]
+      },
+      {
+        "kind": "vanillaPod",
+        "at": [
+          0.25,
+          0.08,
+          -0.12
+        ],
+        "scale": [
+          0.52,
+          0.13,
+          0.05
+        ],
+        "pose": [
+          0,
+          -0.46,
+          0.13
+        ]
+      },
+      {
+        "kind": "flower",
+        "at": [
+          -0.09,
+          0.18,
+          0.1
+        ],
+        "scale": [
+          0.31,
+          0.32,
+          0.31
+        ],
+        "pose": [
+          0.59,
+          0.1,
+          -0.1
+        ]
+      }
+    ],
+    "toppingsLabel": "香草花、奶油、深褐色香草荚",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 2,
+    "palette": {
+      "body": [
+        "#784560",
+        "#99617b",
+        "#b37a8b",
+        "#cc938e",
+        "#e0ab9a",
+        "#edbd9f",
+        "#f4cdab",
+        "#f9ddb4",
+        "#ffe9be",
+        "#fff2ce",
+        "#fff7e3",
+        "#fffbee"
+      ],
+      "glaze": [
+        "#814b62",
+        "#aa6a7d",
+        "#c68a87",
+        "#dda18a",
+        "#edb68c",
+        "#f5c694",
+        "#fbd59f",
+        "#ffdda8",
+        "#ffe7b5",
+        "#fff0c8",
+        "#fff6da",
+        "#fffbee"
+      ]
+    }
+  },
+  {
+    "id": "blueberry",
+    "name": "蓝莓奶冻",
+    "chapter": "果香花园",
+    "theme": "果冻弹珠",
+    "levels": [
+      16,
+      17,
+      18
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣奶冻",
+    "size": [
+      0.96,
+      0.96,
+      0.96
+    ],
+    "flutes": 10,
+    "color": "#cca1d7",
+    "colorLabel": "半透明紫粉、蓝莓果肉与紫红果酱",
+    "material": {
+      "roughness": 0.4,
+      "transmission": 0.3,
+      "opacity": 0.75
+    },
+    "glaze": {
+      "kind": "jam",
+      "color": "#713867",
+      "edge": "#b05f8c",
+      "layer": 0.03,
+      "depth": 0.139,
+      "roughness": 0.16,
+      "transmission": 0.12,
+      "thickness": 0.15
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#682951",
+        "count": 33,
+        "radius": 0.03
+      },
+      {
+        "kind": "blueberry",
+        "at": [
+          -0.35,
+          0.36,
+          0.57
+        ],
+        "scale": [
+          0.135,
+          0.14,
+          0.14
+        ],
+        "pose": [
+          0.11,
+          0.36,
+          -0.2
+        ]
+      },
+      {
+        "kind": "blueberry",
+        "at": [
+          0.32,
+          0.43,
+          0.6
+        ],
+        "scale": [
+          0.128,
+          0.13,
+          0.13
+        ],
+        "pose": [
+          0.11,
+          0.36,
+          0.22
+        ]
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "blueberry",
+        "at": [
+          -0.26,
+          0.157,
+          0.17
+        ],
+        "scale": [
+          0.25,
+          0.207,
+          0.25
+        ],
+        "pose": [
+          0.35,
+          0,
+          -0.18
+        ]
+      },
+      {
+        "kind": "blueberry",
+        "at": [
+          -0.12,
+          0.195,
+          -0.25
+        ],
+        "scale": [
+          0.25,
+          0.229,
+          0.25
+        ],
+        "pose": [
+          0.2,
+          0.3,
+          0.15
+        ]
+      },
+      {
+        "kind": "blueberry",
+        "at": [
+          0.23,
+          0.105,
+          -0.02
+        ],
+        "scale": [
+          0.185,
+          0.175,
+          0.187
+        ],
+        "pose": [
+          0.65,
+          0.2,
+          -0.33
+        ]
+      },
+      {
+        "kind": "mint",
+        "at": [
+          0.37,
+          0.035,
+          0.25
+        ],
+        "scale": [
+          0.27,
+          0.22,
+          0.27
+        ]
+      }
+    ],
+    "toppingsLabel": "三颗带萼冠和果粉的蓝莓、薄荷",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 2,
+    "palette": {
+      "body": [
+        "#63375d",
+        "#7e4778",
+        "#99588c",
+        "#ae6aa0",
+        "#bf7ab1",
+        "#ca8ec1",
+        "#d5a0ce",
+        "#ddafd9",
+        "#e9c0ea",
+        "#f4d6ed",
+        "#fbe9f7",
+        "#fff3f5"
+      ],
+      "glaze": [
+        "#512343",
+        "#64264e",
+        "#752b5d",
+        "#87316d",
+        "#963677",
+        "#a33e83",
+        "#b14b94",
+        "#c05eaa",
+        "#d579bb",
+        "#efa1d7",
+        "#f4c5e5",
+        "#fff0ee"
+      ]
+    }
+  },
+  {
+    "id": "cocoa",
+    "name": "浓可可布丁",
+    "chapter": "浓香甜点",
+    "theme": "可可夜班",
+    "levels": [
+      19,
+      20,
+      21
+    ],
+    "shape": "pudding",
+    "shapeLabel": "厚实细瓣布丁",
+    "size": [
+      1.02,
+      0.97,
+      1.02
+    ],
+    "flutes": 10,
+    "color": "#b17168",
+    "colorLabel": "玫瑰奶可可色、深巧克力釉面",
+    "material": {
+      "roughness": 0.38,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": {
+      "kind": "chocolate",
+      "color": "#77394b",
+      "edge": "#a75757",
+      "layer": 0.028,
+      "depth": 0.13,
+      "roughness": 0.28,
+      "transmission": 0,
+      "thickness": 0.16,
+      "powder": {
+        "color": "#ad683e",
+        "count": 220,
+        "radius": 0.016
+      }
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#5c3028",
+        "count": 42,
+        "radius": 0.013
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "shavings",
+        "at": [
+          0,
+          0.05,
+          0.035
+        ],
+        "scale": [
+          0.53,
+          0.3,
+          0.45
+        ],
+        "color": "#663523"
+      }
+    ],
+    "toppingsLabel": "可可粉和巧克力碎片",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 3,
+    "palette": {
+      "body": [
+        "#552740",
+        "#72354f",
+        "#8d4258",
+        "#9d4d5c",
+        "#ac5c63",
+        "#ba6867",
+        "#c5756b",
+        "#d18472",
+        "#de967b",
+        "#edb294",
+        "#ffd7af",
+        "#fff0d3"
+      ],
+      "glaze": [
+        "#472036",
+        "#592641",
+        "#6c304a",
+        "#7c384f",
+        "#8b4054",
+        "#9b485d",
+        "#a45063",
+        "#ad596a",
+        "#bd6875",
+        "#d58985",
+        "#f9bea0",
+        "#ffeed5"
+      ]
+    }
+  },
+  {
+    "id": "coffee",
+    "name": "咖啡布丁",
+    "chapter": "浓香甜点",
+    "theme": "可可夜班",
+    "levels": [
+      22,
+      23,
+      24
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣布丁",
+    "size": [
+      0.98,
+      1,
+      0.98
+    ],
+    "flutes": 10,
+    "color": "#d6a089",
+    "colorLabel": "浅拿铁、奶桃色与暖咖啡釉",
+    "material": {
+      "roughness": 0.4,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": {
+      "kind": "caramel",
+      "color": "#b0694b",
+      "edge": "#d08c62",
+      "layer": 0.021,
+      "depth": 0.09,
+      "roughness": 0.18,
+      "transmission": 0.11,
+      "thickness": 0.12,
+      "powder": {
+        "color": "#533021",
+        "count": 130,
+        "radius": 0.019
+      }
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#6f4932",
+        "count": 65,
+        "radius": 0.011
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "coffeeBean",
+        "at": [
+          -0.15,
+          0.105,
+          0.11
+        ],
+        "scale": [
+          0.29,
+          0.116,
+          0.165
+        ],
+        "pose": [
+          0.36,
+          -0.65,
+          0.2
+        ]
+      },
+      {
+        "kind": "coffeeBean",
+        "at": [
+          0.19,
+          0.09,
+          -0.1
+        ],
+        "scale": [
+          0.27,
+          0.114,
+          0.153
+        ],
+        "pose": [
+          0.1,
+          0.48,
+          -0.18
+        ]
+      }
+    ],
+    "toppingsLabel": "研磨咖啡粉与两枚带槽咖啡豆",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 3,
+    "palette": {
+      "body": [
+        "#663551",
+        "#823f5b",
+        "#9c4e68",
+        "#b46172",
+        "#c5777e",
+        "#d78a86",
+        "#e39b8b",
+        "#eeb093",
+        "#f7bf9b",
+        "#ffd4af",
+        "#ffe7c7",
+        "#fff6df"
+      ],
+      "glaze": [
+        "#57283f",
+        "#713349",
+        "#8a4051",
+        "#a14e56",
+        "#b35c59",
+        "#c56f5e",
+        "#d68166",
+        "#e49170",
+        "#efa47c",
+        "#ffbf90",
+        "#ffdbad",
+        "#fff1d2"
+      ]
+    }
+  },
+  {
+    "id": "raspberry",
+    "name": "覆盆子奶冻",
+    "chapter": "浓香甜点",
+    "theme": "可可夜班",
+    "levels": [
+      25,
+      26,
+      27
+    ],
+    "shape": "pudding",
+    "shapeLabel": "细瓣奶冻",
+    "size": [
+      0.97,
+      0.91,
+      0.97
+    ],
+    "flutes": 10,
+    "color": "#ed95b4",
+    "colorLabel": "半透明覆盆子粉、果肉与深莓红果酱",
+    "material": {
+      "roughness": 0.39,
+      "transmission": 0.32,
+      "opacity": 0.73
+    },
+    "glaze": {
+      "kind": "jam",
+      "color": "#d22453",
+      "edge": "#f85277",
+      "layer": 0.028,
+      "depth": 0.128,
+      "roughness": 0.164,
+      "transmission": 0.16,
+      "thickness": 0.16
+    },
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#b92251",
+        "count": 35,
+        "radius": 0.03
+      },
+      {
+        "kind": "raspberry",
+        "at": [
+          -0.32,
+          0.37,
+          0.63
+        ],
+        "scale": [
+          0.16,
+          0.18,
+          0.15
+        ],
+        "pose": [
+          0.13,
+          0.25,
+          -0.24
+        ]
+      },
+      {
+        "kind": "raspberry",
+        "at": [
+          0.37,
+          0.37,
+          0.52
+        ],
+        "scale": [
+          0.145,
+          0.16,
+          0.145
+        ],
+        "pose": [
+          -0.21,
+          0.22,
+          0.18
+        ]
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "raspberry",
+        "at": [
+          -0.23,
+          0.134,
+          0.21
+        ],
+        "scale": [
+          0.245,
+          0.238,
+          0.245
+        ],
+        "pose": [
+          -0.38,
+          -0.15,
+          0.2
+        ]
+      },
+      {
+        "kind": "raspberry",
+        "at": [
+          -0.04,
+          0.205,
+          -0.24
+        ],
+        "scale": [
+          0.25,
+          0.253,
+          0.25
+        ],
+        "pose": [
+          0.23,
+          0.52,
+          0.3
+        ]
+      },
+      {
+        "kind": "mint",
+        "at": [
+          0.33,
+          0.065,
+          0.16
+        ],
+        "scale": [
+          0.33,
+          0.28,
+          0.33
+        ]
+      }
+    ],
+    "toppingsLabel": "两颗粒状覆盆子、薄荷",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 3,
+    "palette": {
+      "body": [
+        "#702c59",
+        "#904070",
+        "#aa4a80",
+        "#c2588f",
+        "#d6689d",
+        "#e67ca9",
+        "#f18fb6",
+        "#f6a0c0",
+        "#ffb5cd",
+        "#ffcede",
+        "#ffe7ea",
+        "#fff6f1"
+      ],
+      "glaze": [
+        "#66234d",
+        "#89214c",
+        "#a72351",
+        "#ba2657",
+        "#ce2b61",
+        "#de376c",
+        "#e8467b",
+        "#f35a89",
+        "#fd7295",
+        "#ff9aaa",
+        "#ffcfca",
+        "#fff3df"
+      ]
+    }
+  },
+  {
+    "id": "panna-cotta",
+    "name": "意式奶冻",
+    "chapter": "工坊新作",
+    "theme": "糖霜电气",
+    "levels": [
+      28,
+      29,
+      30
+    ],
+    "shape": "cylinder",
+    "shapeLabel": "光滑直身圆柱奶冻",
+    "size": [
+      0.96,
+      0.98,
+      0.96
+    ],
+    "color": "#fbecd4",
+    "colorLabel": "暖象牙白、烘焙榛子棕",
+    "material": {
+      "roughness": 0.35,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": null,
+    "inclusions": [],
+    "toppings": [
+      {
+        "kind": "hazelnut",
+        "at": [
+          0.13,
+          0.173,
+          -0.19
+        ],
+        "scale": [
+          0.218,
+          0.226,
+          0.219
+        ],
+        "pose": [
+          0.08,
+          -0.35,
+          0.14
+        ]
+      },
+      {
+        "kind": "hazelnutHalf",
+        "at": [
+          -0.16,
+          0.125,
+          0.21
+        ],
+        "scale": [
+          0.203,
+          0.211,
+          0.141
+        ],
+        "pose": [
+          -0.24,
+          0.47,
+          -0.25
+        ]
+      },
+      {
+        "kind": "crumbs",
+        "at": [
+          0.01,
+          0.004,
+          0.025
+        ],
+        "scale": [
+          0.64,
+          0.1,
+          0.57
+        ],
+        "color": "#c89050"
+      }
+    ],
+    "toppingsLabel": "整颗与切半的榛子、金色碎粒",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 4,
+    "palette": {
+      "body": [
+        "#805065",
+        "#a66c81",
+        "#bd8690",
+        "#d5a09a",
+        "#e8b5a3",
+        "#f5c9af",
+        "#f9d9ba",
+        "#ffe4c6",
+        "#ffecd3",
+        "#fff4dd",
+        "#fff8e9",
+        "#fffbef"
+      ]
+    }
+  },
+  {
+    "id": "mango-sago",
+    "name": "芒果西米冻",
+    "chapter": "工坊新作",
+    "theme": "糖霜电气",
+    "levels": [
+      31,
+      32,
+      33
+    ],
+    "shape": "cup",
+    "shapeLabel": "裸杯状西米冻",
+    "size": [
+      1,
+      0.92,
+      1
+    ],
+    "color": "#fcb32a",
+    "colorLabel": "半透明金橙、珍珠白西米、芒果黄",
+    "material": {
+      "roughness": 0.15,
+      "transmission": 0.65,
+      "opacity": 0.45,
+      "thickness": 0.97,
+      "ior": 1.333
+    },
+    "glaze": null,
+    "inclusions": [
+      {
+        "kind": "pearls",
+        "color": "#fff1d1",
+        "count": 95,
+        "radius": 0.09
+      },
+      {
+        "kind": "mangoCubes",
+        "color": "#ffc642",
+        "count": 8,
+        "radius": 0.19
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "mangoCube",
+        "at": [
+          -0.19,
+          0.13,
+          0.21
+        ],
+        "scale": [
+          0.22,
+          0.22,
+          0.21
+        ],
+        "pose": [
+          -0.28,
+          0.1,
+          0.29
+        ]
+      },
+      {
+        "kind": "mangoCube",
+        "at": [
+          0.23,
+          0.144,
+          0
+        ],
+        "scale": [
+          0.2,
+          0.2,
+          0.2
+        ],
+        "pose": [
+          0.28,
+          0.65,
+          -0.25
+        ]
+      },
+      {
+        "kind": "mangoCube",
+        "at": [
+          -0.22,
+          0.168,
+          -0.21
+        ],
+        "scale": [
+          0.19,
+          0.19,
+          0.19
+        ],
+        "pose": [
+          -0.15,
+          0.11,
+          0.29
+        ]
+      }
+    ],
+    "toppingsLabel": "芒果丁、西米露珠",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 4,
+    "palette": {
+      "body": [
+        "#a34b65",
+        "#b45452",
+        "#c86635",
+        "#d87a20",
+        "#e88f16",
+        "#f4a015",
+        "#fab622",
+        "#ffc52d",
+        "#ffd549",
+        "#ffe06c",
+        "#ffeb9e",
+        "#fff7db"
+      ]
+    }
+  },
+  {
+    "id": "coconut-jelly",
+    "name": "椰汁千层冻",
+    "chapter": "工坊新作",
+    "theme": "糖霜电气",
+    "levels": [
+      34,
+      35,
+      36
+    ],
+    "shape": "layeredBlock",
+    "shapeLabel": "五层圆角立方切块",
+    "size": [
+      0.76,
+      0.97,
+      0.76
+    ],
+    "color": "#fff0df",
+    "colorLabel": "奶油白椰奶层、透光金色凝冻层",
+    "material": {
+      "roughness": 0.24,
+      "transmission": 0.35,
+      "opacity": 0.53
+    },
+    "layers": [
+      "#fff3df",
+      "#edac1c",
+      "#fff3df",
+      "#edac1c",
+      "#fff9ee"
+    ],
+    "glaze": null,
+    "inclusions": [],
+    "toppings": [],
+    "toppingsLabel": "无固定装饰，截面为白黄相间五层",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 4,
+    "palette": {
+      "body": [
+        "#77516f",
+        "#90647e",
+        "#aa7c8e",
+        "#c2949c",
+        "#d4aaa6",
+        "#e5c0b2",
+        "#f4d5bf",
+        "#fce4cd",
+        "#ffedd9",
+        "#fff4e5",
+        "#fffaed",
+        "#fffdf4"
+      ],
+      "alternate": [
+        "#79505f",
+        "#9b5e65",
+        "#b67359",
+        "#cb8b47",
+        "#db9b34",
+        "#eaad31",
+        "#f0bc41",
+        "#facd52",
+        "#ffdb71",
+        "#ffe799",
+        "#fff0b6",
+        "#fff8d8"
+      ]
+    }
+  },
+  {
+    "id": "strawberry-jelly",
+    "name": "草莓果冻",
+    "chapter": "经典回归",
+    "theme": "月下茶席",
+    "levels": [
+      37,
+      38,
+      39
+    ],
+    "shape": "jelly",
+    "shapeLabel": "低圆角圆柱果冻",
+    "size": [
+      1.055,
+      0.89,
+      1.055
+    ],
+    "color": "#c51c4a",
+    "colorLabel": "半透明深草莓红，切片红肉、白芯与籽点",
+    "material": {
+      "roughness": 0.105,
+      "transmission": 0.72,
+      "opacity": 0.57,
+      "thickness": 0.92,
+      "ior": 1.35
+    },
+    "glaze": null,
+    "inclusions": [
+      {
+        "kind": "strawberrySlice",
+        "at": [
+          -0.46,
+          0.38,
+          0.7
+        ],
+        "scale": [
+          0.39,
+          0.37,
+          0.14
+        ],
+        "pose": [
+          0.16,
+          0.3,
+          0.32
+        ]
+      },
+      {
+        "kind": "strawberrySlice",
+        "at": [
+          0.27,
+          0.35,
+          0.73
+        ],
+        "scale": [
+          0.33,
+          0.34,
+          0.13
+        ],
+        "pose": [
+          0.14,
+          0.24,
+          -0.38
+        ]
+      },
+      {
+        "kind": "strawberrySlice",
+        "at": [
+          0.78,
+          0.37,
+          0.32
+        ],
+        "scale": [
+          0.31,
+          0.34,
+          0.14
+        ],
+        "pose": [
+          0.2,
+          0.41,
+          0.29
+        ]
+      },
+      {
+        "kind": "bubbles",
+        "color": "#ffb7b9",
+        "count": 20,
+        "radius": 0.033
+      }
+    ],
+    "toppings": [
+      {
+        "kind": "strawberrySlice",
+        "at": [
+          0.085,
+          0.175,
+          0.1
+        ],
+        "scale": [
+          0.41,
+          0.25,
+          0.2
+        ],
+        "pose": [
+          -0.8,
+          0.26,
+          0.62
+        ],
+        "leaves": true
+      },
+      {
+        "kind": "strawberry",
+        "at": [
+          -0.43,
+          0.095,
+          -0.13
+        ],
+        "scale": [
+          0.16,
+          0.14,
+          0.16
+        ],
+        "pose": [
+          -1,
+          0.21,
+          -0.4
+        ]
+      }
+    ],
+    "toppingsLabel": "切片、整粒草莓、果蒂，果冻侧面可见切片",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 5,
+    "palette": {
+      "body": [
+        "#882253",
+        "#a0144e",
+        "#b3134b",
+        "#c01148",
+        "#ca1347",
+        "#d41749",
+        "#e0204d",
+        "#ed2e53",
+        "#f4445e",
+        "#ff6178",
+        "#ff94a2",
+        "#fff2db"
+      ]
+    }
+  },
+  {
+    "id": "matcha-yokan",
+    "name": "抹茶羊羹",
+    "chapter": "经典回归",
+    "theme": "月下茶席",
+    "levels": [
+      40,
+      41,
+      42
+    ],
+    "shape": "block",
+    "shapeLabel": "低矮厚方羊羹",
+    "size": [
+      0.77,
+      0.83,
+      0.77
+    ],
+    "color": "#87904c",
+    "colorLabel": "深橄榄抹茶绿",
+    "material": {
+      "roughness": 0.33,
+      "transmission": 0,
+      "opacity": 1
+    },
+    "glaze": null,
+    "inclusions": [
+      {
+        "kind": "flecks",
+        "color": "#3f421d",
+        "count": 165,
+        "radius": 0.008
+      }
+    ],
+    "toppings": [],
+    "toppingsLabel": "无固定装饰，细抹茶颗粒",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 5,
+    "palette": {
+      "body": [
+        "#80506f",
+        "#825f67",
+        "#836c60",
+        "#84775a",
+        "#858055",
+        "#868751",
+        "#878d4e",
+        "#87904c",
+        "#9da266",
+        "#b0b27e",
+        "#cdcaa1",
+        "#f3ead0"
+      ]
+    }
+  },
+  {
+    "id": "water-mochi",
+    "name": "水信玄饼",
+    "chapter": "经典回归",
+    "theme": "月下茶席",
+    "levels": [
+      43,
+      44,
+      45
+    ],
+    "shape": "dome",
+    "shapeLabel": "清透水滴圆顶",
+    "size": [
+      1.04,
+      0.99,
+      1.04
+    ],
+    "color": "#e8f3fa",
+    "colorLabel": "近无色水滴、蓝紫轮廓光、细小气泡",
+    "material": {
+      "roughness": 0.065,
+      "transmission": 0.88,
+      "opacity": 0.21,
+      "thickness": 1.03,
+      "ior": 1.333
+    },
+    "glaze": null,
+    "inclusions": [
+      {
+        "kind": "bubbles",
+        "color": "#c7dff1",
+        "count": 18,
+        "radius": 0.04,
+        "scale": [
+          0.6,
+          0.7,
+          0.6
+        ]
+      }
+    ],
+    "toppings": [],
+    "toppingsLabel": "原图无固定装饰",
+    "toppingActions": [
+      "sugar",
+      "chocolate"
+    ],
+    "chapterIndex": 5,
+    "palette": {
+      "body": [
+        "#4d4b73",
+        "#5a688b",
+        "#7084a7",
+        "#829fbc",
+        "#98bcce",
+        "#a9ccd8",
+        "#c5e0e5",
+        "#d7ecea",
+        "#e2f2ee",
+        "#d6f0ef",
+        "#f0fbf6",
+        "#fff9df"
+      ]
+    }
+  }
+]
