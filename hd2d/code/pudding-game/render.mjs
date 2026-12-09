@@ -509,16 +509,19 @@ function drawPoseDessert(ctx, art, material, state, pose, position, radius, phys
   let sprite = art.poseAt(material, lean, intendedCompression);
   if (!sprite) return null;
   let samples = [{ sprite, weight: 1 }];
-  if (!motion.nearestPose) {
+  let blended;
+  if (!motion.nearestPose && !motion.poseCompositor.readbackBlocked) {
     const neighbours = poseBlend(entry.pose, lean, intendedCompression);
     if (neighbours.length > 1) {
       const ready = neighbours.map(({ index, lean, compression, weight }) => ({
         index, weight, sprite: sprite.index === index ? sprite : art.poseAt(material, lean, compression),
       }));
-      if (ready.every(sample => sample.sprite?.index === sample.index)) samples = ready;
+      if (ready.every(sample => sample.sprite?.index === sample.index)) {
+        blended = motion.poseCompositor.composite(ready);
+        if (blended) samples = ready;
+      }
     }
   }
-  const blended = samples.length > 1 ? motion.poseCompositor.composite(samples) : null;
   if (blended && sprite.topping) {
     const topping = sprite.topping.map((point, axis) => samples.reduce((total, sample) =>
       total + (sample.sprite.topping?.[axis] ?? point) * sample.weight, 0));

@@ -152,8 +152,9 @@ export function createPoseCompositor(document) {
   let context;
   let result;
   let aligned;
+  let readbackBlocked = false;
 
-  function composite(samples) {
+  function blend(samples) {
     const { entry, frame } = samples[0].sprite;
     if (entry !== activeEntry) {
       activeEntry = entry;
@@ -197,5 +198,18 @@ export function createPoseCompositor(document) {
     return buffer;
   }
 
-  return { composite, reset: () => frames.clear() };
+  function composite(samples) {
+    if (readbackBlocked) return null;
+    try {
+      return blend(samples);
+    } catch (error) {
+      if (error.name !== 'SecurityError') throw error;
+      // Reading a tainted canvas stays forbidden across frames and rounds.
+      readbackBlocked = true;
+      frames.clear();
+      return null;
+    }
+  }
+
+  return { composite, get readbackBlocked() { return readbackBlocked; }, reset: () => frames.clear() };
 }

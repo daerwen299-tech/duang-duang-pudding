@@ -6,6 +6,9 @@ import { createControlPreference, MOTION_DENIED } from './controls.mjs';
 import { createPuddingGame, createPuddingMotion, createPuddingPointer, createPuddingTray } from './play.mjs';
 import { createPuddingRenderer } from './render.mjs';
 import { createDessertArt, drawAtlasFrame } from './dessert-art.mjs';
+import { showRewardedAd } from './ads.mjs';
+import { safeLocalStorage } from './safe-storage.mjs';
+import { PUDDING_STORAGE_NAMESPACE, createAdProgress, isAdUnlocked, resetAdsFromSearch, shouldShowAdRetry, unlockChapterByAd } from './ad-unlocks.mjs';
 import { createToppingFeedback, toppingNotes } from './toppings.mjs';
 import { BEAT_LOOKAHEAD, COUNT_IN_BEATS, PUDDING_ORDERS, chartAccent, createBeatFeedback, shouldPrepareToServe } from './rhythm.mjs';
 
@@ -48,15 +51,22 @@ const art = createDessertArt(manifest, document);
 const verifyVisuals = new URLSearchParams(location.search).get('verify') === '1';
 
 const orders = PUDDING_ORDERS;
-const namespace = 'duang.pudding-game.v1';
+const namespace = PUDDING_STORAGE_NAMESPACE;
+if (resetAdsFromSearch(location.search)) {
+  console.info('已重置广告解锁');
+  const url = new URL(location.href);
+  url.searchParams.delete('resetAds');
+  try { history.replaceState(history.state, '', url); } catch {}
+}
 const neutral = Object.freeze({ x: 0, y: 0 });
 const STALL_SECONDS = 0.2;
 const PAUSE_SECONDS = 1;
 const AUDIO_UNAVAILABLE = '声音未能开启。请点击继续。';
 const AUDIO_INTERRUPTED = '声音暂时中断。点击继续。';
 const starMemory = new Map();
-const records = createOrderRecords(() => localStorage, namespace);
+const records = createOrderRecords(() => safeLocalStorage, namespace);
 const progress = createCampaignProgress(orders, records);
+const { isStageUnlocked, isStageCleared } = createAdProgress({ orders, records, progress, isAdUnlocked });
 const sound = createPuddingSound({ onStateChange: handleAudioState });
 const tray = el('tray-canvas');
 const render = createPuddingRenderer(tray, { art, verify: verifyVisuals });
@@ -79,6 +89,7 @@ const beatNodes = Array.from({ length: 5 }, () => {
   return node;
 });
 const sustainCue = el('sustain-cue');
+const sustainNote = el('sustain-note');
 const toppingCue = el('topping-cue');
 const toppingTap = el('topping-tap');
 const toppingGrade = el('topping-grade');
@@ -86,11 +97,11 @@ const countdown = el('countdown');
 const settleBanner = el('settle-banner');
 
 function readSaved(key) {
-  try { return localStorage.getItem(namespace + '.' + key); } catch { return null; }
+  return safeLocalStorage.getItem(namespace + '.' + key);
 }
 
 function save(key, value) {
-  try { localStorage.setItem(namespace + '.' + key, String(value)); } catch {}
+  safeLocalStorage.setItem(namespace + '.' + key, value);
 }
 
 function starsFor(index) {
@@ -239,10 +250,11 @@ function cellButton(label) {
 }
 
 function renderMap() {
-  const cleared = progress.clearedCount();
+  const completedDesserts = PATISSERIE_ORDERS.filter((_, index) =>
+    [0, 1, 2].every(offset => isStageCleared(index * 3 + offset))).length;
   const totalStars = orders.reduce((total, _, index) => total + starsFor(index), 0);
   text(el('collection-count'), totalStars + ' / ' + orders.length * 3);
-  text(el('collection-served'), Math.floor(cleared / 3) + ' / ' + PATISSERIE_ORDERS.length + ' 款');
+  text(el('collection-served'), completedDesserts + ' / ' + PATISSERIE_ORDERS.length + ' 款');
   el('collection-progress').style.width = totalStars / (orders.length * 3) * 100 + '%';
   el('chapters').replaceChildren(...MENU_COURSES.map(name => {
     const button = cellButton(name);
@@ -250,10 +262,9 @@ function renderMap() {
     button.addEventListener('click', () => {
       if (name === chapter) return;
       chapter = name;
-      const current = availableStage();
-      dessert = orders[current].chapter === name ? Math.floor(current / 3) : PATISSERIE_ORDERS.findIndex(item => item.chapter === name);
-      stage = dessert * 3;
-      if (orders[current].chapter === name) stage = current;
+      const next = orders.findIndex((order, index) => order.chapter === name && isStageUnlocked(index) && !isStageCleared(index));
+      stage = next >= 0 ? next : orders.findIndex(order => order.chapter === name);
+      dessert = Math.floor(stage / 3);
       renderMap();
       el('chapters').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
     });
@@ -272,17 +283,22 @@ function renderMap() {
   rhythm.className = 'difficulty-style';
   rhythm.textContent = order.sustainSections.length ? '持续左右摇' : order.difficultyLabel;
   difficulty.replaceChildren('难度 ' + order.difficulty + '/5 ', meter, rhythm);
-  el('game-shell').dataset.chapter = MENU_COURSES.indexOf(chapter) + 1;
+  const chapterNumber = MENU_COURSES.indexOf(chapter) + 1;
+  const chapterEntry = orders.findIndex(candidate => candidate.chapter === chapter);
+  el('game-shell').dataset.chapter = chapterNumber;
   const previous = previews.get('selected-image');
   if (previous?.material !== item.id) startPreview('selected-image', item.id, previous ? 'sway' : 'idle');
-  const locked = !progress.isUnlocked(dessert * 3);
+  const locked = !isStageUnlocked(dessert * 3);
   el('selected-art').dataset.locked = String(locked);
   el('selected-lock').hidden = !locked;
+  const offerAd = locked && chapterNumber > 1 && dessert * 3 === chapterEntry;
+  el('unlock-chapter-ad').hidden = !offerAd;
+  text(el('ad-chapter-label'), '第 ' + chapterNumber + ' 章');
 
   el('desserts').replaceChildren(...PATISSERIE_ORDERS.flatMap((candidate, index) => {
     if (candidate.chapter !== chapter) return [];
     const first = index * 3;
-    const locked = !progress.isUnlocked(first);
+    const locked = !isStageUnlocked(first);
     const button = cellButton(candidate.name);
     const img = new Image();
     art.thumbnail(img, candidate.id);
@@ -300,7 +316,7 @@ function renderMap() {
     button.addEventListener('click', () => {
       if (dessert === index) return;
       dessert = index;
-      stage = locked ? first : Math.min(cleared, first + 2);
+      stage = [first + 2, first + 1].find(isStageUnlocked) ?? first;
       renderMap();
       el('desserts').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
     });
@@ -309,7 +325,7 @@ function renderMap() {
 
   el('stages').replaceChildren(...orders.slice(dessert * 3, dessert * 3 + 3).map((candidate, index) => {
     const position = dessert * 3 + index;
-    const unlocked = progress.isUnlocked(position);
+    const unlocked = isStageUnlocked(position);
     const button = cellButton('第 ' + (index + 1) + ' 关');
     button.setAttribute('aria-pressed', String(position === stage));
     if (unlocked) {
@@ -330,11 +346,11 @@ function renderMap() {
     });
     return button;
   }));
-  const playable = progress.isUnlocked(stage);
+  const playable = isStageUnlocked(stage);
   el('stage-start').disabled = !playable;
   text(el('stage-goal'), playable
     ? Math.round(order.duration) + ' 秒 · ' + order.target + ' 次回弹' + (order.tossTarget ? ' · ' + order.tossTarget + ' 次轻颠' : '')
-    : '先完成上一关，再来端这盘甜点');
+    : offerAd ? '通关上一章，或看广告开启本章第 1 关' : '先完成上一关，再来端这盘甜点');
   text(el('stage-start').lastElementChild, playable ? '端起盘子' : '尚未解锁');
   const toppingRule = !toppingNotes(order).length ? '通关焦糖三关，解锁新甜点后可撒料'
     : playable ? '演奏时跟拍撒料，给甜点加分' : '解锁本关后可跟拍撒料';
@@ -452,7 +468,7 @@ function refreshLesson() {
 }
 
 function openStage() {
-  if (!progress.isUnlocked(stage) || phase === 'opening') return;
+  if (screen !== 'map' || phase !== 'idle' || !isStageUnlocked(stage)) return;
   const order = orders[stage];
   newLesson = lessonTypesFor(order).at(-1);
   if (readSaved('lesson.' + newLesson) !== 'true') {
@@ -483,7 +499,7 @@ function updateTable(lesson = false) {
   beatHud.dataset.single = String(singleLane);
   beatTargets.toss.hidden = singleLane;
   beatHud.setAttribute('aria-label', singleLane ? '摇盘音符从右向左移动，跟拍左右摇'
-    : '摇盘音符表示左右摇，竖箭头表示向上轻颠');
+    : '摇盘音符表示左右摇，竖箭头表示向上轻颠' + (order.sustainSections.length ? '，金色长条期间持续来回摇盘' : ''));
   tray.setAttribute('aria-label', singleLane ? '左右拖动盘子摇晃甜品' : '拖动盘子来摇晃、轻颠甜品');
   resetSpecialCues();
   for (const target of Object.values(beatTargets)) {
@@ -732,7 +748,7 @@ function showResult(snapshot) {
   const order = orders[stage];
   snapshot = { ...snapshot, score: snapshot.score + toppingFeedback.snapshot().points };
   const served = snapshot.phase === 'served';
-  const wasCleared = progress.isCleared(stage);
+  const nextWasOpen = isStageUnlocked(stage + 1);
   const newRecord = records.record(order.id, roundMode, snapshot);
   const earned = starsEarned(snapshot, order.target);
   if (earned > starsFor(stage)) {
@@ -741,21 +757,21 @@ function showResult(snapshot) {
   }
   const last = stage + 1 === orders.length;
   const next = orders[stage + 1];
-  const canAdvance = served && progress.isUnlocked(stage + 1);
-  const newDessert = canAdvance && !wasCleared && next.material !== order.material;
+  const canAdvance = served && isStageUnlocked(stage + 1);
+  const newDessert = canAdvance && !nextWasOpen && next.material !== order.material;
   el('results').dataset.outcome = served ? 'served' : 'failed';
   el('results').dataset.newDessert = String(newDessert);
   startPreview('result-dessert', order.material, served ? 'toss' : 'idle');
   el('result-medal').hidden = !served;
   starIcons(el('result-stars'), earned);
-  const finish = served ? (last ? '全甜点已上桌！' : '成功上桌！')
+  const finish = served ? (last && orders.every((_, index) => isStageCleared(index)) ? '全甜点已上桌！' : '成功上桌！')
     : snapshot.phase === 'spill' ? '甜点掉啦！' : '差一点上桌';
   text(el('result-heading'), finish);
   text(el('result-detail'), (served ? snapshot.count + ' 次回弹' : snapshot.reason) + ' · 最佳连击 ' + snapshot.bestStreak);
   text(el('result-score'), snapshot.score);
   const best = records.best(order.id, roundMode);
   text(el('result-record'), newRecord ? '本关新纪录！' : best ? '本关纪录 ' + best : '');
-  el('unlocked').hidden = !canAdvance || wasCleared;
+  el('unlocked').hidden = !canAdvance || nextWasOpen;
   el('unlocked').dataset.celebration = String(newDessert);
   text(el('unlock-status'), newDessert ? '新甜品解锁' : '新关卡解锁');
   text(el('unlocked-name'), canAdvance ? next.name + ' · 第 ' + next.stage + ' 关' : '');
@@ -766,6 +782,7 @@ function showResult(snapshot) {
   if (newDessert) sound.celebrate();
   else if (served) sound.served();
   el('next-stage').hidden = !canAdvance;
+  el('retry-ad').hidden = !shouldShowAdRetry(snapshot.phase);
   show('results');
   el('result-heading').setAttribute('tabindex', '-1');
   el('result-heading').focus({ preventScroll: true });
@@ -830,6 +847,7 @@ function resetSpecialCues() {
   toppingResult = null;
   sustainResult = null;
   toppingCue.hidden = sustainCue.hidden = true;
+  sustainNote.hidden = true;
 }
 
 function placeTopping(event, age = 0) {
@@ -847,7 +865,7 @@ function showSustain(songTime, now) {
   const span = beatFeedback.sustainAt(songTime);
   const result = now - sustainResult?.shownAt < 1100 ? sustainResult : null;
   sustainCue.hidden = !span && !result;
-  if (sustainCue.hidden) return;
+  if (sustainCue.hidden) return 0;
   const completed = result?.tier === 'great' || span?.progress === 1;
   const progress = completed ? 1 : span?.progress ?? result?.progress ?? 0;
   sustainCue.dataset.active = String(Boolean(span?.active));
@@ -857,6 +875,7 @@ function showSustain(songTime, now) {
   text(sustainCue.firstElementChild.lastElementChild, label);
   sustainCue.lastElementChild.setAttribute('aria-valuenow', Math.round(progress * 100));
   sustainCue.style.setProperty('--sustain', progress);
+  return progress;
 }
 
 function showToppings(songTime, now, reportMisses) {
@@ -905,7 +924,22 @@ function tapTopping(event) {
   sound.judgement(accepted, toppingPrompt.at);
 }
 
-function showBeats(order, position, now) {
+function showSustainNote(sections, position, progress) {
+  // The sustain input window extends half a beat beyond the first and last cue centers.
+  const section = sections.find(({ startBeat, endBeat }) =>
+    startBeat - .5 - position <= BEAT_LOOKAHEAD && position <= endBeat + .5);
+  const hidden = !section;
+  if (sustainNote.hidden !== hidden) sustainNote.hidden = hidden;
+  if (hidden) return;
+  sustainNote.style.setProperty('--head-travel', ((section.startBeat - .5 - position) / BEAT_LOOKAHEAD).toFixed(3));
+  sustainNote.style.setProperty('--tail-travel', ((section.endBeat + .5 - position) / BEAT_LOOKAHEAD).toFixed(3));
+  sustainNote.style.setProperty('--sustain', progress);
+}
+
+function showBeats(order, songTime, now) {
+  const position = songTime / order.beatLength;
+  const sustainProgress = showSustain(songTime, now);
+  showSustainNote(order.sustainSections, position, sustainProgress);
   const base = Math.floor(position + 1e-8);
   const previousKind = order.cues[base];
   const lateWindow = order.goodWindowMs / 1000 / order.beatLength;
@@ -920,14 +954,14 @@ function showBeats(order, position, now) {
     const kind = order.cues[index];
     const distance = index - position;
     const scored = recent?.beatId === index && recent.points > 0;
-    const hidden = !kind || (!scored && (distance < -lateWindow || distance > BEAT_LOOKAHEAD));
+    const held = kind === 'sway' && order.sustainSections.some(({ startBeat, endBeat }) => index >= startBeat && index <= endBeat);
+    const hidden = !kind || held || (!scored && (distance < -lateWindow || distance > BEAT_LOOKAHEAD));
     if (node.hidden !== hidden) node.hidden = hidden;
     if (hidden) continue;
     if (node.dataset.kind !== kind) {
       node.dataset.kind = kind;
       setIcon(node, kind === 'toss' ? 'bounce' : 'sway');
     }
-    node.dataset.sustain = String(order.sustainSections.some(span => index >= span.startBeat && index <= span.endBeat));
     // A confirmed note flashes at its own circle even if physics completed after its window.
     node.style.setProperty('--travel', (scored ? 0 : Math.max(0, distance) / BEAT_LOOKAHEAD).toFixed(3));
     node.style.opacity = (scored ? 1 : Math.min(1, (BEAT_LOOKAHEAD - distance) * 2, 1 + distance / lateWindow)).toFixed(3);
@@ -956,7 +990,7 @@ function countInFrame(now, elapsed) {
   } else if (fullCountIn) {
     text(countdown.lastElementChild, Math.min(COUNT_IN_BEATS, Math.ceil(remaining / order.beatLength)));
   }
-  const cue = beatHud.hidden ? undefined : showBeats(order, audible / order.beatLength, now);
+  const cue = beatHud.hidden ? undefined : showBeats(order, audible, now);
   render.draw(game.physics.state, order.material, { cue, toppings });
 }
 
@@ -1036,8 +1070,7 @@ function playFrame(now, elapsed) {
       }
     }
     if (!beatHud.hidden) {
-      cue = showBeats(order, performanceTime / order.beatLength, now);
-      showSustain(performanceTime, now);
+      cue = showBeats(order, performanceTime, now);
       showToppings(performanceTime, now, !recovering);
     } else {
       sustainCue.hidden = toppingCue.hidden = true;
@@ -1100,6 +1133,22 @@ el('enter').addEventListener('click', () => {
 });
 el('title-return').addEventListener('click', () => { show('title'); void startMenuMusic(); el('enter').focus(); });
 el('stage-start').addEventListener('click', openStage);
+el('unlock-chapter-ad').addEventListener('click', async () => {
+  if (screen !== 'map' || phase !== 'idle' || el('settings').open || el('unlock-chapter-ad').hidden) return;
+  const requestedChapter = chapter;
+  const number = MENU_COURSES.indexOf(requestedChapter) + 1;
+  const entry = orders.findIndex(order => order.chapter === requestedChapter);
+  if (number <= 1 || isStageUnlocked(entry)) return;
+  const result = await showRewardedAd('unlock-chapter-' + number);
+  if (!result.rewarded) return;
+  unlockChapterByAd(number);
+  if (screen === 'map' && phase === 'idle' && chapter === requestedChapter) {
+    stage = entry;
+    dessert = Math.floor(stage / 3);
+    renderMap();
+    el('stage-start').focus({ preventScroll: true });
+  }
+});
 el('lesson-return').addEventListener('click', () => showMap());
 el('lesson-start').addEventListener('click', attemptRound);
 for (const kind of lessonTypes) el('lesson-' + kind).addEventListener('click', () => {
@@ -1111,8 +1160,14 @@ for (const kind of lessonTypes) el('lesson-' + kind).addEventListener('click', (
 });
 toppingTap.addEventListener('click', tapTopping);
 el('retry').addEventListener('click', beginRound);
+el('retry-ad').addEventListener('click', async () => {
+  if (screen !== 'results' || phase !== 'result' || !shouldShowAdRetry(game.snapshot().phase)) return;
+  const failedRound = game;
+  const result = await showRewardedAd('retry-level-' + orders[stage].id);
+  if (result.rewarded && screen === 'results' && phase === 'result' && game === failedRound) beginRound();
+});
 el('next-stage').addEventListener('click', () => {
-  if (!el('next-stage').hidden && progress.isUnlocked(stage + 1)) showMap(stage + 1);
+  if (!el('next-stage').hidden && isStageUnlocked(stage + 1)) showMap(stage + 1);
 });
 el('map-return').addEventListener('click', () => showMap());
 el('leave-round').addEventListener('click', () => showMap());

@@ -12,12 +12,21 @@ export function createDessertArt(manifest, document) {
   const loadedSheets = new Map();
   let activeDessert;
 
-  function setSource(image, files) {
-    image.onerror = files.png ? () => {
-      image.onerror = null;
-      image.src = assetPath(files.png);
-    } : null;
-    image.src = assetPath(files.webp);
+  function setSource(image, files, forCanvas = false) {
+    function load(path, nextFormat) {
+      const src = assetPath(path);
+      image.onerror = nextFormat;
+      if (forCanvas && 'crossOrigin' in image) {
+        image.crossOrigin = 'anonymous';
+        image.onerror = () => {
+          image.onerror = nextFormat;
+          image.removeAttribute('crossorigin');
+          image.src = src;
+        };
+      }
+      image.src = src;
+    }
+    load(files.webp, files.png ? () => load(files.png, null) : null);
   }
 
   function thumbnail(image, id) {
@@ -36,7 +45,7 @@ export function createDessertArt(manifest, document) {
     if (loadedSheets.has(path)) return loadedSheets.get(path);
     const image = document.createElement('img');
     image.decoding = 'async';
-    setSource(image, sheet.files);
+    setSource(image, sheet.files, true);
     loadedSheets.set(path, image);
     return image;
   }
