@@ -12,19 +12,24 @@ export function createDessertArt(manifest, document) {
   const loadedSheets = new Map();
   let activeDessert;
 
-  function setSource(image, files, forCanvas = false) {
-    function load(path, nextFormat) {
-      const src = assetPath(path);
-      image.onerror = nextFormat;
-      if (forCanvas && 'crossOrigin' in image) {
+  function setSource(image, files, page) {
+    const cors = page && 'crossOrigin' in image;
+    function exhausted() {
+      image.onerror = null;
+      page.failed = true;
+    }
+    function load(path, nextFormat, anonymous = cors) {
+      // A late error from a discarded dessert must not start another request.
+      if (page && loadedSheets.get(files.webp) !== page) return;
+      if (anonymous) {
         image.crossOrigin = 'anonymous';
-        image.onerror = () => {
-          image.onerror = nextFormat;
-          image.removeAttribute('crossorigin');
-          image.src = src;
-        };
+        image.onerror = () => load(path, nextFormat, false);
+      } else {
+        image.onerror = nextFormat ?? (page ? exhausted : null);
+        if (cors) image.removeAttribute('crossorigin');
       }
-      image.src = src;
+      image.src = assetPath(path);
+      if (image.onerror === exhausted && ready(image)) image.onerror = null;
     }
     load(files.webp, files.png ? () => load(files.png, null) : null);
   }
@@ -40,14 +45,25 @@ export function createDessertArt(manifest, document) {
     loadedSheets.clear();
   }
 
-  function sheetImage(sheet) {
+  function sheetImage(sheet, retry = false) {
     const path = sheet.files.webp;
-    if (loadedSheets.has(path)) return loadedSheets.get(path);
+    const cached = loadedSheets.get(path);
+    if (cached && !(retry && cached.failed)) return cached.image;
     const image = document.createElement('img');
     image.decoding = 'async';
-    setSource(image, sheet.files, true);
-    loadedSheets.set(path, image);
+    const page = { sheet, image, failed: false };
+    loadedSheets.set(path, page);
+    setSource(image, sheet.files, page);
     return image;
+  }
+
+  // Retry only on a menu action or when preparing a new round. Frame sampling
+  // reuses the failed page so offline animation cannot spin up a request loop.
+  function retryFailed(id) {
+    if (id !== activeDessert) return;
+    for (const { sheet, failed } of loadedSheets.values()) {
+      if (failed) sheetImage(sheet, true);
+    }
   }
 
   function frameImage(sheets, index) {
@@ -69,8 +85,8 @@ export function createDessertArt(manifest, document) {
     if (!pose) return;
     const neutral = closestIndex(pose.compression, 0) * pose.lean.length + closestIndex(pose.lean, 0);
     const central = pose.sheets.find(page => neutral >= page.startFrame && neutral < page.startFrame + page.frameCount);
-    if (central) sheetImage(central);
-    for (const page of pose.sheets) sheetImage(page);
+    if (central) sheetImage(central, true);
+    for (const page of pose.sheets) if (page !== central) sheetImage(page, true);
   }
 
   function poseAt(id, lean, compression) {
@@ -109,7 +125,7 @@ export function createDessertArt(manifest, document) {
     return result && { ...result, entry, action };
   }
 
-  return { thumbnail, preparePose, poseAt, clipAt, entry: id => entries.get(id) };
+  return { thumbnail, retryFailed, preparePose, poseAt, clipAt, entry: id => entries.get(id) };
 }
 
 export function drawAtlasFrame(ctx, sprite, x, y, scale) {

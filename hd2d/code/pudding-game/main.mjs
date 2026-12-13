@@ -5,10 +5,11 @@ import { createPuddingSound } from './audio.mjs';
 import { createControlPreference, MOTION_DENIED } from './controls.mjs';
 import { createPuddingGame, createPuddingMotion, createPuddingPointer, createPuddingTray } from './play.mjs';
 import { createPuddingRenderer } from './render.mjs';
+import { nextGoal } from './next-goal.mjs';
 import { createDessertArt, drawAtlasFrame } from './dessert-art.mjs';
-import { showRewardedAd } from './ads.mjs';
+import { showRewardedAd, adsAvailable, notifyAd, localPlaytest } from './ads.mjs';
 import { safeLocalStorage } from './safe-storage.mjs';
-import { PUDDING_STORAGE_NAMESPACE, createAdProgress, isAdUnlocked, resetAdsFromSearch, shouldShowAdRetry, unlockChapterByAd } from './ad-unlocks.mjs';
+import { PUDDING_STORAGE_NAMESPACE, createAdProgress, isAdUnlocked, resetAdsFromSearch, unlockChapterByAd } from './ad-unlocks.mjs';
 import { createToppingFeedback, toppingNotes } from './toppings.mjs';
 import { BEAT_LOOKAHEAD, COUNT_IN_BEATS, PUDDING_ORDERS, chartAccent, createBeatFeedback, shouldPrepareToServe } from './rhythm.mjs';
 
@@ -48,11 +49,12 @@ for (const node of document.querySelectorAll('[data-icon]')) setIcon(node, node.
 const { ui, manifest } = JSON.parse(el('art-data').textContent);
 for (const [name, uri] of Object.entries(ui)) document.documentElement.style.setProperty('--art-' + name, 'url("' + uri + '")');
 const art = createDessertArt(manifest, document);
-const verifyVisuals = new URLSearchParams(location.search).get('verify') === '1';
+const verifyVisuals = localPlaytest && new URLSearchParams(location.search).get('verify') === '1';
+if (localPlaytest) text(el('unlock-chapter-ad').lastElementChild, '模拟广告只开本章第 1 关');
 
 const orders = PUDDING_ORDERS;
 const namespace = PUDDING_STORAGE_NAMESPACE;
-if (resetAdsFromSearch(location.search)) {
+if (localPlaytest && resetAdsFromSearch(location.search)) {
   console.info('已重置广告解锁');
   const url = new URL(location.href);
   url.searchParams.delete('resetAds');
@@ -100,8 +102,14 @@ function readSaved(key) {
   return safeLocalStorage.getItem(namespace + '.' + key);
 }
 
+function showStorageStatus() {
+  for (const node of document.querySelectorAll('[data-storage-warning]')) node.hidden = safeLocalStorage.persistent;
+  if (!safeLocalStorage.persistent) text(el('map-toppings').lastElementChild, '存储受限，进度仅本页有效，刷新后可能丢失');
+}
+
 function save(key, value) {
   safeLocalStorage.setItem(namespace + '.' + key, value);
+  showStorageStatus();
 }
 
 function starsFor(index) {
@@ -146,6 +154,8 @@ let chapter = orders[stage].chapter;
 let dessert = Math.floor(stage / 3);
 let roundMode = controls.mode;
 let muted = readSaved('mute') === 'true';
+let adPlaying = false;
+let afterAd = false;
 let game;
 let beatFeedback;
 let toppingFeedback;
@@ -179,6 +189,10 @@ sound.setMuted(muted);
 
 function show(id) {
   screen = id;
+  if (afterAd && id !== 'map') {
+    afterAd = false;
+    refreshAdAudio();
+  }
   for (const name of ['title', 'map', 'table', 'results']) el(name).hidden = name !== id;
   el('game-shell').dataset.screen = id;
   window.scrollTo(0, 0);
@@ -250,9 +264,12 @@ function cellButton(label) {
 }
 
 function renderMap() {
+  const cleared = orders.map((_, i) => isStageCleared(i));
+  const stars = orders.map((_, i) => starsFor(i));
   const completedDesserts = PATISSERIE_ORDERS.filter((_, index) =>
-    [0, 1, 2].every(offset => isStageCleared(index * 3 + offset))).length;
-  const totalStars = orders.reduce((total, _, index) => total + starsFor(index), 0);
+    [0, 1, 2].every(offset => cleared[index * 3 + offset])).length;
+  const totalStars = stars.reduce((total, count) => total + count, 0);
+  text(el('next-goal'), nextGoal(orders, stage, cleared, stars, isStageUnlocked));
   text(el('collection-count'), totalStars + ' / ' + orders.length * 3);
   text(el('collection-served'), completedDesserts + ' / ' + PATISSERIE_ORDERS.length + ' 款');
   el('collection-progress').style.width = totalStars / (orders.length * 3) * 100 + '%';
@@ -272,6 +289,7 @@ function renderMap() {
   }));
 
   const item = PATISSERIE_ORDERS[dessert];
+  art.retryFailed(item.id);
   const order = orders[stage];
   text(el('dessert-name'), item.name);
   const difficulty = el('dessert-difficulty');
@@ -291,9 +309,9 @@ function renderMap() {
   const locked = !isStageUnlocked(dessert * 3);
   el('selected-art').dataset.locked = String(locked);
   el('selected-lock').hidden = !locked;
-  const offerAd = locked && chapterNumber > 1 && dessert * 3 === chapterEntry;
-  el('unlock-chapter-ad').hidden = !offerAd;
-  text(el('ad-chapter-label'), '第 ' + chapterNumber + ' 章');
+  const lockedEntry = locked && chapterNumber > 1 && dessert * 3 === chapterEntry;
+  el('unlock-chapter-ad').hidden = !lockedEntry || !adsAvailable();
+  el('ad-toast').hidden = true;
 
   el('desserts').replaceChildren(...PATISSERIE_ORDERS.flatMap((candidate, index) => {
     if (candidate.chapter !== chapter) return [];
@@ -314,7 +332,7 @@ function renderMap() {
       button.setAttribute('aria-label', candidate.name + '，未解锁');
     }
     button.addEventListener('click', () => {
-      if (dessert === index) return;
+      if (dessert === index) return art.retryFailed(candidate.id);
       dessert = index;
       stage = [first + 2, first + 1].find(isStageUnlocked) ?? first;
       renderMap();
@@ -330,7 +348,7 @@ function renderMap() {
     button.setAttribute('aria-pressed', String(position === stage));
     if (unlocked) {
       const group = newStars();
-      starIcons(group, starsFor(position));
+      starIcons(group, stars[position]);
       button.append(group);
     } else {
       const lock = document.createElement('i');
@@ -350,11 +368,13 @@ function renderMap() {
   el('stage-start').disabled = !playable;
   text(el('stage-goal'), playable
     ? Math.round(order.duration) + ' 秒 · ' + order.target + ' 次回弹' + (order.tossTarget ? ' · ' + order.tossTarget + ' 次轻颠' : '')
-    : offerAd ? '通关上一章，或看广告开启本章第 1 关' : '先完成上一关，再来端这盘甜点');
+    : lockedEntry ? (adsAvailable() ? '也可通关上一章免费解锁' : '通关上一章可解锁本章第 1 关')
+    : '先完成上一关，再来端这盘甜点');
   text(el('stage-start').lastElementChild, playable ? '端起盘子' : '尚未解锁');
   const toppingRule = !toppingNotes(order).length ? '通关焦糖三关，解锁新甜点后可撒料'
     : playable ? '演奏时跟拍撒料，给甜点加分' : '解锁本关后可跟拍撒料';
   text(el('map-toppings').lastElementChild, toppingRule);
+  showStorageStatus();
 }
 
 function clearRoundDialogs() {
@@ -382,7 +402,7 @@ function showMap(selection = stage) {
 }
 
 function menuVisible() {
-  return !document.hidden && (screen === 'title' || screen === 'map' || phase === 'lesson');
+  return !adPlaying && !document.hidden && (screen === 'title' || screen === 'map' || phase === 'lesson');
 }
 
 function playMenuIfVisible() {
@@ -393,8 +413,39 @@ async function startMenuMusic() {
   if (await sound.unlock()) await playMenuIfVisible();
 }
 
+function refreshAdAudio() {
+  const prompt = afterAd && !muted && !sound.isRunning();
+  el('ad-audio').hidden = !prompt;
+  el('map-heading').hidden = prompt;
+}
+
+async function resumeVisibleAudio() {
+  if (document.hidden || adPlaying) return;
+  if (await sound.resume()) await playMenuIfVisible();
+  if (afterAd) refreshAdAudio();
+}
+
+// 广告关闭时可能已失去 Safari 用户激活。只恢复橱窗声音，开局仍由下一次点击触发。
+async function playChapterAd(number) {
+  adPlaying = true;
+  afterAd = false;
+  refreshAdAudio();
+  sound.stop();
+  try {
+    return await showRewardedAd('unlock-chapter-' + number);
+  } finally {
+    adPlaying = false;
+    if (screen === 'map' && phase === 'idle') {
+      afterAd = true;
+      refreshAdAudio();
+      void resumeVisibleAudio();
+    }
+  }
+}
+
 function handleAudioState(state) {
   if (document.hidden) return;
+  if (afterAd) refreshAdAudio();
   if (state === 'running') {
     void playMenuIfVisible();
   } else if (phase === 'count-in' || (phase === 'round' && game.snapshot().phase === 'playing')) {
@@ -415,6 +466,7 @@ function refreshSettings() {
 }
 
 function showSettings() {
+  showStorageStatus();
   void startMenuMusic();
   pauseSettings = el('paused').open;
   if (pauseSettings) el('paused').close();
@@ -678,7 +730,7 @@ function renderHud(snapshot) {
     const target = snapshot.sectionTarget;
     const label = ['前段 ', '中段 ', '尾段 '][index] + count + '/' + target;
     if (node.textContent !== label) {
-      text(node, label);
+      text(node.firstElementChild, label);
       node.style.setProperty('--fill', Math.min(1, count / target) * 100 + '%');
     }
     node.dataset.current = String(index === currentSection);
@@ -782,7 +834,8 @@ function showResult(snapshot) {
   if (newDessert) sound.celebrate();
   else if (served) sound.served();
   el('next-stage').hidden = !canAdvance;
-  el('retry-ad').hidden = !shouldShowAdRetry(snapshot.phase);
+  text(el('retry').lastElementChild, served ? '再玩一次' : '免费再玩');
+  showStorageStatus();
   show('results');
   el('result-heading').setAttribute('tabindex', '-1');
   el('result-heading').focus({ preventScroll: true });
@@ -1133,19 +1186,25 @@ el('enter').addEventListener('click', () => {
 });
 el('title-return').addEventListener('click', () => { show('title'); void startMenuMusic(); el('enter').focus(); });
 el('stage-start').addEventListener('click', openStage);
+el('ad-audio').addEventListener('click', async () => {
+  if (!afterAd || !menuVisible() || muted) return;
+  await startMenuMusic();
+  refreshAdAudio();
+});
 el('unlock-chapter-ad').addEventListener('click', async () => {
-  if (screen !== 'map' || phase !== 'idle' || el('settings').open || el('unlock-chapter-ad').hidden) return;
+  if (adPlaying || screen !== 'map' || phase !== 'idle' || el('settings').open || el('unlock-chapter-ad').hidden) return;
   const requestedChapter = chapter;
   const number = MENU_COURSES.indexOf(requestedChapter) + 1;
   const entry = orders.findIndex(order => order.chapter === requestedChapter);
   if (number <= 1 || isStageUnlocked(entry)) return;
-  const result = await showRewardedAd('unlock-chapter-' + number);
+  const result = await playChapterAd(number);
   if (!result.rewarded) return;
-  unlockChapterByAd(number);
+  const saved = unlockChapterByAd(number);
   if (screen === 'map' && phase === 'idle' && chapter === requestedChapter) {
     stage = entry;
     dessert = Math.floor(stage / 3);
     renderMap();
+    notifyAd('第 ' + number + ' 章第 1 关已解锁' + (saved ? '，已保存' : '，仅本页有效，刷新后可能丢失'));
     el('stage-start').focus({ preventScroll: true });
   }
 });
@@ -1160,12 +1219,6 @@ for (const kind of lessonTypes) el('lesson-' + kind).addEventListener('click', (
 });
 toppingTap.addEventListener('click', tapTopping);
 el('retry').addEventListener('click', beginRound);
-el('retry-ad').addEventListener('click', async () => {
-  if (screen !== 'results' || phase !== 'result' || !shouldShowAdRetry(game.snapshot().phase)) return;
-  const failedRound = game;
-  const result = await showRewardedAd('retry-level-' + orders[stage].id);
-  if (result.rewarded && screen === 'results' && phase === 'result' && game === failedRound) beginRound();
-});
 el('next-stage').addEventListener('click', () => {
   if (!el('next-stage').hidden && isStageUnlocked(stage + 1)) showMap(stage + 1);
 });
@@ -1207,6 +1260,7 @@ el('mute').addEventListener('click', () => {
   muted = !muted;
   sound.setMuted(muted);
   save('mute', muted);
+  if (afterAd) refreshAdAudio();
   refreshSettings();
   if (!muted) void startMenuMusic();
 });
@@ -1220,9 +1274,7 @@ document.addEventListener('visibilitychange', () => {
     }
     sound.stop();
   } else {
-    void sound.resume().then(running => {
-      if (running) return playMenuIfVisible();
-    });
+    void resumeVisibleAudio();
   }
 });
 refreshSettings();

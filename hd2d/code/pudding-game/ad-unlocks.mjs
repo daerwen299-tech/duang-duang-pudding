@@ -8,10 +8,10 @@ function isRewardChapter(chapter) {
 }
 
 export function createAdUnlocks({
-  getLocalStorage,
+  getLocalStorage, safeStorage,
   getWx = () => typeof wx === 'undefined' ? undefined : wx,
 } = {}) {
-  const webStorage = getLocalStorage ? createSafeStorage(getLocalStorage) : safeLocalStorage;
+  const webStorage = safeStorage ?? (getLocalStorage ? createSafeStorage(getLocalStorage) : safeLocalStorage);
   const memory = new Map();
   const unsaved = new Set();
   // 各章独立存储，同时从两个标签页解锁不同章节时也能保留两个奖励。
@@ -39,16 +39,24 @@ export function createAdUnlocks({
   function setUnlocked(chapter, unlocked) {
     memory.set(chapter, unlocked);
     try {
-      storage().setItem(keyFor(chapter), unlocked ? '1' : '0');
+      const store = storage();
+      const key = keyFor(chapter);
+      const saved = store.setItem(key, unlocked ? '1' : '0', { retry: unlocked });
+      if (saved === false || (saved !== true && unlocked && store.getItem(key) !== '1')) {
+        unsaved.add(chapter);
+        return false;
+      }
       unsaved.delete(chapter);
+      return true;
     } catch {
       // 本局内保留刚取得的奖励或重置结果，防止下次读取旧值将其覆盖。
       unsaved.add(chapter);
+      return false;
     }
   }
 
   function unlockChapterByAd(chapter) {
-    if (isRewardChapter(chapter)) setUnlocked(chapter, true);
+    if (isRewardChapter(chapter)) return setUnlocked(chapter, true);
   }
 
   function resetAdUnlocks() {

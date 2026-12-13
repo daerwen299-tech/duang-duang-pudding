@@ -1,5 +1,10 @@
 import { AD_CONFIG } from './ad-config.mjs';
 
+function isLocalPlaytest({ protocol, hostname }) {
+  return protocol === 'file:' || (['http:', 'https:'].includes(protocol)
+    && ['localhost', '127.0.0.1', '[::1]'].includes(hostname));
+}
+
 const ended = () => ({ rewarded: true, reason: 'ended' });
 const closedEarly = () => ({ rewarded: false, reason: 'closed-early', message: '看完广告才能获得奖励' });
 const unavailable = (reason = 'unavailable') => ({
@@ -139,45 +144,72 @@ export function createRewardedAdService({
     clearTimeout: timer => clearTimeout(timer),
   },
 } = {}) {
+  // 浏览器按实际页面地址判定。无页面的 Node 用例从本地文件加载模块。
+  const localPlaytest = !wxApi && isLocalPlaytest(document?.location ?? globalThis.location ?? new URL(import.meta.url));
   const wechatAds = new Map();
   let busy = false;
   let toastTimer;
+  const retired = new WeakSet();
+
+  function adsAvailable() {
+    if (!wxApi) return localPlaytest && !!document?.getElementById('rewarded-ad')?.showModal;
+    const id = config.rewardedVideoAdUnitId?.trim();
+    return !!id && !/REPLACE_ME|placeholder/i.test(id) && typeof wxApi.createRewardedVideoAd === 'function';
+  }
 
   function notify(message) {
-    if (typeof wxApi?.showToast === 'function') {
-      wxApi.showToast({ title: message, icon: 'none', duration: 2000 });
+    const toast = document?.getElementById('ad-toast');
+    if (!toast) {
+      wxApi?.showToast?.({ title: message, icon: 'none', duration: 2000 });
       return;
     }
-    const toast = document?.getElementById('ad-toast');
-    if (!toast) return;
-    clock.clearTimeout(toastTimer);
+    function visible() {
+      clock.clearTimeout(toastTimer);
+      if (document.hidden) return;
+      toastTimer = clock.setTimeout(() => {
+        toast.hidden = true;
+        document.removeEventListener('visibilitychange', visible);
+      }, 2000);
+    }
+    clearNotice?.();
+    clearNotice = () => document.removeEventListener('visibilitychange', visible);
     toast.textContent = message;
     toast.hidden = false;
-    toastTimer = clock.setTimeout(() => { toast.hidden = true; }, 2000);
+    document.addEventListener('visibilitychange', visible);
+    visible();
   }
+  let clearNotice;
 
   async function showRewardedAd(placement) {
     if (busy) return { rewarded: false, reason: 'unavailable', message: '广告播放中' };
     busy = true;
     let result;
     try {
-      if (typeof wxApi?.createRewardedVideoAd === 'function') {
+      if (wxApi) {
         const adUnitId = config.rewardedVideoAdUnitId;
-        if (!adUnitId || adUnitId === 'adunit-REPLACE_ME') {
+        if (!adsAvailable()) {
           result = unavailable();
         } else {
           if (!wechatAds.has(adUnitId)) {
             const ad = wxApi.createRewardedVideoAd({ adUnitId });
+            if (retired.has(ad)) throw Error('无法隔离上次广告回调');
             wechatAds.set(adUnitId, {
               ad,
               subscribeClose: subscribeAdEvent(ad, 'Close'),
               subscribeError: subscribeAdEvent(ad, 'Error'),
             });
           }
-          result = await playWechatAd(wechatAds.get(adUnitId));
+          const entry = wechatAds.get(adUnitId);
+          result = await playWechatAd(entry);
+          if (result.reason === 'error' && (!entry.ad.offClose || !entry.ad.offError)) {
+            retired.add(entry.ad);
+            wechatAds.delete(adUnitId);
+          }
         }
-      } else {
+      } else if (localPlaytest) {
         result = await playMockAd(document, placement, config.mockCountdownSeconds, clock);
+      } else {
+        result = unavailable();
       }
     } catch {
       result = unavailable('error');
@@ -190,7 +222,7 @@ export function createRewardedAdService({
     return result;
   }
 
-  return { showRewardedAd };
+  return { showRewardedAd, adsAvailable, notifyAd: notify, localPlaytest };
 }
 
-export const { showRewardedAd } = createRewardedAdService();
+export const { showRewardedAd, adsAvailable, notifyAd, localPlaytest } = createRewardedAdService();

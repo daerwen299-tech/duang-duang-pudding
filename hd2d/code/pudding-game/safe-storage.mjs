@@ -13,6 +13,7 @@ export function createSafeStorage(getStorage) {
   }
 
   return {
+    get persistent() { return persistent; },
     getItem(key) {
       key = String(key);
       access(storage => {
@@ -22,11 +23,21 @@ export function createSafeStorage(getStorage) {
       });
       return memory.get(key) ?? null;
     },
-    setItem(key, value) {
+    setItem(key, value, { retry = false } = {}) {
       key = String(key);
       value = String(value);
       memory.set(key, value);
-      access(storage => storage.setItem(key, value));
+      access(storage => {
+        // 宿主可能静默丢写。所有写入都回读，广告解锁额外重试一次。
+        for (let attempt = 0; attempt < (retry ? 2 : 1); attempt++) {
+          try {
+            storage.setItem(key, value);
+            if (storage.getItem(key) === value && storage.persistent !== false) return;
+          } catch { /* 保留内存里的新值 */ }
+        }
+        persistent = false;
+      });
+      return persistent;
     },
     removeItem(key) {
       key = String(key);
