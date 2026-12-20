@@ -165,6 +165,9 @@
   </div>
   <p id="settings-message" role="status"></p>
   <p data-storage-warning role="status" hidden>存储受限，进度仅本页有效，刷新后可能丢失</p>
+  <label class="settings-line" for="offset-ms">音频偏移 <output id="offset-value" for="offset-ms">0 ms</output></label>
+  <input id="offset-ms" type="range" min="-150" max="150" step="10" value="0">
+  <p>总是偏晚往右调，偏早往左调。每格 10 ms。</p>
   <div class="settings-line"><span>音乐和音效</span><button id="mute" type="button" class="icon-button" aria-label="静音" aria-pressed="false"><i data-icon="sound"></i></button></div>
 </dialog>
 <dialog id="paused" class="modal" aria-labelledby="pause-title">

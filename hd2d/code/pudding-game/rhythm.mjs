@@ -1,4 +1,4 @@
-import { CAMPAIGN_ORDERS } from '../serve-playtest/menu.mjs';
+import { CAMPAIGN_ORDERS, MENU_COURSES } from '../serve-playtest/menu.mjs';
 import { trackForOrder } from './tracks.mjs';
 
 export const BEAT_LOOKAHEAD = 2.2;
@@ -6,7 +6,62 @@ export const COUNT_IN_BEATS = 2;
 export const SETTLE_BEATS = 4;
 export const SETTLE_WINDOW = 4;
 
-const FIRST_NOTE = 1;
+// Six ticks per beat represent eighth notes and the finale's triplets exactly.
+export const TICKS = 6;
+const FILLS = [
+  ['........', '........', '........'],
+  ['......s.', '...t..s.', '..st..s.'],
+  ['..st..s.', '.st..ts.', 'stt.st.s'],
+  ['.ts..st.', 'tts.st.s', 'sttst.ts'],
+  ['stt.st.s', 'tsstt.ts', 'tsttstss'],
+];
+
+function arrange(cues, chapter, stage, dessert, target) {
+  const grid = Array(cues.length * TICKS).fill(null);
+  cues.forEach((kind, beat) => { grid[beat * TICKS] = kind; });
+  const pattern = FILLS[chapter][stage - 1];
+  for (let beat = chapter === 1 ? 8 : 4; beat < cues.length - 1; beat++) {
+    const tick = beat * TICKS;
+    const phrase = Math.floor(beat / 8);
+    const slot = (beat + dessert + phrase * 3) % pattern.length;
+    // Alternate pickup bars and bursts. At 90 BPM, switch to 222 ms triplets.
+    if (chapter === 4 && (phrase + dessert) % 3 !== 0 && beat % 8 >= 8 - stage * 2) {
+      grid[tick + 2] = beat % 2 ? 'sway' : 'toss';
+      grid[tick + 4] = beat % 3 ? 'toss' : 'sway';
+    } else if (chapter >= 3 && stage === 3 && beat % 16 === 8) {
+      continue;
+    } else {
+      grid[tick + 3] = noteKinds[pattern[slot]];
+    }
+  }
+  // Reserve the last hit of a sway–toss–tap run in each topping phrase.
+  const taps = [];
+  if (chapter >= 1) {
+    for (const share of stage === 3 ? [.21, .44, .65] : [.28, .63]) {
+      const center = Math.round(cues.length * share);
+      const beat = [0, 1, -1, 2, -2, 3, -3, 4, -4].map(delta => center + delta)
+        .find(i => cues[i] === 'toss');
+      if (beat === undefined) throw new Error('Missing toss before topping');
+      const tick = beat * TICKS;
+      grid.fill(null, tick - 5, tick);
+      grid.fill(null, tick + 1, tick + 6);
+      grid[tick - 3] = 'sway';
+      taps.push(beat + .5);
+    }
+  }
+  const notes = grid.flatMap((kind, tick) => kind ? [Object.freeze({ beat: tick / TICKS, kind })] : []);
+  const share = [0, 0, .54, .64, .74][chapter];
+  const hitTarget = share ? Math.max(target, Math.ceil(notes.length * (share + .05 * (stage - 1)))) : 0;
+  return { grid: Object.freeze(grid), notes: Object.freeze(notes), toppingBeats: Object.freeze(taps), hitTarget };
+}
+
+export function nextCue(order, position) {
+  for (let tick = Math.ceil(position * TICKS); tick <= (position + 1) * TICKS; tick++) {
+    const kind = order.grid[tick];
+    if (kind) return { kind, distance: tick / TICKS - position };
+  }
+}
+
 const CLOCK_EPSILON = 1e-8;
 const SWAY_ONLY = Object.freeze(['sway']);
 const BOTH_GESTURES = Object.freeze(['sway', 'toss']);
@@ -44,6 +99,12 @@ const TIERS = [
   { label: '连续轻颠', perfectWindowMs: 50, greatWindowMs: 110, goodWindowMs: 155, targetShare: .60, tossShare: .48,
     phrases: ['ssttstssstt.ssts', 'stssttstss.tsstt', 'ssttststtsststss'] },
 ];
+// Keep chart difficulty independent from the opening chapters' timing allowance.
+const EARLY_WINDOWS = new Map([
+  [MENU_COURSES[0], { perfectWindowMs: 105, greatWindowMs: 185, goodWindowMs: 240 }],
+  [MENU_COURSES[1], { perfectWindowMs: 90, greatWindowMs: 165, goodWindowMs: 215 }],
+  [MENU_COURSES[2], { perfectWindowMs: 75, greatWindowMs: 140, goodWindowMs: 190 }],
+]);
 const noteKinds = { s: 'sway', t: 'toss', '.': null };
 
 export const PUDDING_ORDERS = Object.freeze(CAMPAIGN_ORDERS.map((source, index) => {
@@ -53,7 +114,9 @@ export const PUDDING_ORDERS = Object.freeze(CAMPAIGN_ORDERS.map((source, index) 
   const bars = Math.ceil(30 / barLength) + source.stage - 1;
   const beats = bars * track.beatsPerBar;
   const difficulty = DESSERT_TIERS[Math.floor(index / 3)][source.stage - 1];
-  const { label, perfectWindowMs, greatWindowMs, goodWindowMs, targetShare, tossShare, phrases } = TIERS[difficulty - 1];
+  const tier = TIERS[difficulty - 1];
+  const { label, targetShare, tossShare, phrases } = tier;
+  const { perfectWindowMs, greatWindowMs, goodWindowMs } = EARLY_WINDOWS.get(source.chapter) ?? tier;
   const phrase = phrases[source.stage - 1];
   // Keep the opening downbeat and final quarter beat free of gestures.
   const cues = Array.from({ length: beats - 1 }, (_, beat) =>
@@ -63,24 +126,38 @@ export const PUDDING_ORDERS = Object.freeze(CAMPAIGN_ORDERS.map((source, index) 
   const sustainSections = index === 2 ? CARAMEL_SUSTAINS : NO_SUSTAINS;
   for (const { startBeat, endBeat } of sustainSections) cues.fill('sway', startBeat, endBeat + 1);
   return Object.freeze({
-    ...source, track, bars, beats, beatLength, target, tossTarget, difficulty,
+    ...source, ...arrange(cues, Math.floor(index / 9), source.stage, Math.floor(index / 3) % 3, target), track, bars, beats, beatLength, target, tossTarget, difficulty,
     gestureKinds: index === 0 ? SWAY_ONLY : BOTH_GESTURES, sustainSections,
     difficultyLabel: index === 1 ? '疏拍轻颠' : label,
-    perfectWindowMs: index === 1 ? 70 : perfectWindowMs,
-    greatWindowMs: index === 1 ? 130 : greatWindowMs,
-    goodWindowMs: index === 1 ? 175 : goodWindowMs,
+    perfectWindowMs, greatWindowMs, goodWindowMs,
     duration: bars * barLength, cues: Object.freeze(cues), settleWindow: SETTLE_WINDOW,
   });
 }));
 
 export function chartAccent(order, songTime, kind) {
   if (!Number.isFinite(songTime) || songTime < 0 || songTime >= order.duration) return null;
-  const id = Math.round(songTime / order.beatLength);
-  const errorSeconds = songTime - id * order.beatLength;
-  const cue = order.cues[id];
+  if (kind !== 'sway' && kind !== 'toss') return null;
   const windowSeconds = order.goodWindowMs / 1000;
-  if (!cue || cue !== kind || Math.abs(errorSeconds) > windowSeconds + CLOCK_EPSILON) return null;
-  return { id, errorSeconds, windowSeconds };
+  const start = Math.ceil((songTime - windowSeconds - CLOCK_EPSILON) * TICKS / order.beatLength);
+  const end = Math.floor((songTime + windowSeconds + CLOCK_EPSILON) * TICKS / order.beatLength);
+  let best = null;
+  let fallback = null;
+  for (let tick = start; tick <= end; tick++) {
+    if (order.grid[tick] !== kind) continue;
+    const id = tick / TICKS;
+    const errorSeconds = songTime - id * order.beatLength;
+    const candidate = { id, errorSeconds, windowSeconds };
+    if (!best || Math.abs(errorSeconds) < Math.abs(best.errorSeconds)) {
+      fallback = best;
+      best = candidate;
+    } else {
+      fallback = candidate;
+    }
+  }
+  // Every gap exceeds one Good radius, so at most two notes overlap.
+  // Chapters 4–5 deliberately retain nearest-only scoring.
+  if (fallback && EARLY_WINDOWS.has(order.chapter)) best.fallback = fallback;
+  return best;
 }
 
 export function timingTier(order, errorMs) {
@@ -98,7 +175,7 @@ export function createBeatFeedback(order) {
     progress: 0, direction: 0, candidate: 0, candidateTime: 0, allowance: 0,
     sampledAt: null, resolved: false,
   }));
-  let nextNote = FIRST_NOTE;
+  let nextNote = 0;
   let lastHitId = 0;
   let streak = 0;
   let pending = [];
@@ -108,7 +185,7 @@ export function createBeatFeedback(order) {
     lastHitId = hit.id;
     streak = hit.streak;
     const beatId = hit.accentId;
-    const matchedCue = hit.bonus > 0 && order.cues[beatId] === hit.kind;
+    const matchedCue = hit.bonus > 0 && order.grid[Math.round(beatId * TICKS)] === hit.kind;
     if (!matchedCue || matched.has(beatId)) return null;
     matched.add(beatId);
     const feedback = {
@@ -172,11 +249,11 @@ export function createBeatFeedback(order) {
     pending = pending.filter(event => event.at > songTime + CLOCK_EPSILON);
 
     const observedThrough = Math.min(songTime, through);
-    while (nextNote < order.cues.length) {
-      const at = nextNote * order.beatLength + order.goodWindowMs / 1000;
+    while (nextNote < order.notes.length) {
+      const { beat: beatId, kind } = order.notes[nextNote];
+      const at = beatId * order.beatLength + order.goodWindowMs / 1000;
       if (observedThrough <= at + CLOCK_EPSILON) break;
-      const beatId = nextNote++;
-      const kind = order.cues[beatId];
+      nextNote++;
       if (reportMisses && kind && !matched.has(beatId)) {
         ready.push({ tier: 'miss', kind, points: 0, bonus: 0, streak, beatId, at, errorMs: null, brokeStreak: false });
       }
@@ -206,8 +283,12 @@ export function createBeatFeedback(order) {
   return { acceptHit, advance, reset, sustainAt, sampleSustain };
 }
 
-export function shouldPrepareToServe(order, snapshot) {
+export function shouldPrepareToServe(order, snapshot, offsetMs = 0) {
+  const lastBeat = order.notes[order.notes.length - 1].beat;
+  const lastClose = lastBeat * order.beatLength + (order.goodWindowMs + offsetMs) / 1000;
   return snapshot.phase === 'playing' && snapshot.remaining <= order.beatLength * SETTLE_BEATS
+    && snapshot.remaining < order.duration - lastClose
+    && snapshot.accentCount >= (snapshot.hitTarget || 0)
     && snapshot.count >= order.target && snapshot.tossCount >= order.tossTarget
     && snapshot.sections.every(count => count >= snapshot.sectionTarget);
 }

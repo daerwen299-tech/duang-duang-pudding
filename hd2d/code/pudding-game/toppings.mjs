@@ -27,7 +27,7 @@ export function toppingNotes(order) {
       else if (cue === 'sway') afterSway.push(beat + .5);
       else otherOffbeats.push(beat + .5);
     }
-    const beat = nearest(rests, target) ?? nearest(afterSway, target) ?? nearest(otherOffbeats, target);
+    const beat = order.toppingBeats?.[index] ?? nearest(rests, target) ?? nearest(afterSway, target) ?? nearest(otherOffbeats, target);
     if (beat === null) return [];
     const at = beat * order.beatLength;
     // Keep adjacent Perfect zones clear on dense charts. The wider outside grades

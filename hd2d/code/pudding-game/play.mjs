@@ -35,7 +35,7 @@ export function createPuddingGame(options = {}) {
 
 export function createPuddingPointer(surface) {
   // Keep a flick achievable with one finger on the full-height playfield.
-  return createPointerInput(surface, { maxWidth: 460, maxHeight: 320 });
+  return createPointerInput(surface, { maxWidth: 460, maxHeight: 320, captureStrokes: true });
 }
 
 export function createPuddingMotion(host = globalThis) {

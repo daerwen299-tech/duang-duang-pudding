@@ -2,7 +2,8 @@ import { STEP_SECONDS } from '../stage-a/physics.mjs';
 import { createPuddingFall } from './fall.mjs';
 import { MENU_COURSES, PATISSERIE_ORDERS, createCampaignProgress, createOrderRecords } from '../serve-playtest/menu.mjs';
 import { createPuddingSound } from './audio.mjs';
-import { createControlPreference, MOTION_DENIED } from './controls.mjs';
+import { performanceTrack } from './performance-track.mjs';
+import { createControlPreference, MOTION_DENIED, normalizeOffset } from './controls.mjs';
 import { createPuddingGame, createPuddingMotion, createPuddingPointer, createPuddingTray } from './play.mjs';
 import { createPuddingRenderer } from './render.mjs';
 import { nextGoal } from './next-goal.mjs';
@@ -11,7 +12,7 @@ import { showRewardedAd, adsAvailable, notifyAd, localPlaytest } from './ads.mjs
 import { safeLocalStorage } from './safe-storage.mjs';
 import { PUDDING_STORAGE_NAMESPACE, createAdProgress, isAdUnlocked, resetAdsFromSearch, unlockChapterByAd } from './ad-unlocks.mjs';
 import { createToppingFeedback, toppingNotes } from './toppings.mjs';
-import { BEAT_LOOKAHEAD, COUNT_IN_BEATS, PUDDING_ORDERS, chartAccent, createBeatFeedback, shouldPrepareToServe } from './rhythm.mjs';
+import { BEAT_LOOKAHEAD, COUNT_IN_BEATS, PUDDING_ORDERS, chartAccent, nextCue, TICKS, createBeatFeedback, shouldPrepareToServe } from './rhythm.mjs';
 
 const el = id => document.getElementById(id);
 const text = (node, value) => {
@@ -85,7 +86,7 @@ const hit = el('hit');
 const beatHud = el('beat');
 const beatTargets = Object.fromEntries(Array.from(beatHud.querySelectorAll('.beat-target'), node => [node.dataset.kind, node]));
 const roundCombo = el('round-combo');
-const beatNodes = Array.from({ length: 5 }, () => {
+const beatNodes = Array.from({ length: 1 + Math.ceil((BEAT_LOOKAHEAD + 1) * TICKS) }, () => {
   const node = document.createElement('i');
   el('beat-track').append(node);
   return node;
@@ -153,10 +154,12 @@ let stage = availableStage();
 let chapter = orders[stage].chapter;
 let dessert = Math.floor(stage / 3);
 let roundMode = controls.mode;
+let offsetMs = normalizeOffset(readSaved('offsetMs'));
 let muted = readSaved('mute') === 'true';
 let adPlaying = false;
 let afterAd = false;
 let game;
+let roundTrack;
 let beatFeedback;
 let toppingFeedback;
 let toppings = [];
@@ -367,7 +370,7 @@ function renderMap() {
   const playable = isStageUnlocked(stage);
   el('stage-start').disabled = !playable;
   text(el('stage-goal'), playable
-    ? Math.round(order.duration) + ' 秒 · ' + order.target + ' 次回弹' + (order.tossTarget ? ' · ' + order.tossTarget + ' 次轻颠' : '')
+    ? Math.round(order.duration) + ' 秒 · ' + (order.hitTarget ? '命中 ' + order.hitTarget + ' 拍' : order.target + ' 次回弹') + (order.tossTarget ? ' · ' + order.tossTarget + ' 次轻颠' : '')
     : lockedEntry ? (adsAvailable() ? '也可通关上一章免费解锁' : '通关上一章可解锁本章第 1 关')
     : '先完成上一关，再来端这盘甜点');
   text(el('stage-start').lastElementChild, playable ? '端起盘子' : '尚未解锁');
@@ -454,6 +457,8 @@ function handleAudioState(state) {
 }
 
 function refreshSettings() {
+  el('offset-ms').value = String(offsetMs);
+  text(el('offset-value'), (offsetMs > 0 ? '+' : '') + offsetMs + ' ms');
   for (const name of ['touch', 'motion']) {
     const button = el('use-' + name);
     button.setAttribute('aria-pressed', String(controls.mode === name));
@@ -492,8 +497,8 @@ function activateMenuControls() {
 
 const lessonTypes = ['sway', 'toss', 'sustain', 'topping'];
 const lessonCaption = {
-  sway: ['音符到线时左右轻摇', '横拖盘子，看布丁摇起来'],
-  toss: ['音符到线时向上轻颠', '向上短拖，再轻轻带回'],
+  sway: ['音符到线时左右轻摇', '音符到线时横划，可双指交替'],
+  toss: ['音符到线时向上轻颠', '音符到线时上划，回落不计拍'],
   sustain: ['金色段来回摇盘，直到进度填满', '金色段来回横拖，直到进度填满'],
   topping: ['继续端盘，用拇指跟拍轻点撒料', '继续摇盘，跟拍点亮的撒料提示'],
 };
@@ -541,12 +546,13 @@ function openStage() {
 function updateTable(lesson = false) {
   render.reset();
   const order = orders[stage];
+  const track = lesson ? order.track : roundTrack;
   el('game-shell').dataset.chapter = MENU_COURSES.indexOf(order.chapter) + 1;
   art.preparePose(order.material);
   text(el('round-name'), order.name + ' · 第 ' + order.stage + ' 关');
-  text(el('round-track'), order.track.title + ' · ' + order.track.bpm + ' BPM');
+  text(el('round-track'), track.title + ' · ' + track.bpm + ' BPM');
   el('round-track').hidden = lesson;
-  beatHud.dataset.bpm = String(order.track.bpm);
+  beatHud.dataset.bpm = String(track.bpm);
   const singleLane = !order.gestureKinds.includes('toss');
   beatHud.dataset.single = String(singleLane);
   beatTargets.toss.hidden = singleLane;
@@ -583,10 +589,8 @@ function attemptRound() {
 
 function accentAt(time, kind) {
   const order = orders[stage];
-  if (!sound.hasClock()) return chartAccent(order, time, kind);
-  const eventClock = clockAnchor + time * 1000;
-  const accent = sound.accentAt(eventClock, order.goodWindowMs / 1000);
-  return accent && chartAccent(order, accent.id * order.beatLength + accent.errorSeconds, kind);
+  const song = sound.songTime(clockAnchor + time * 1000) ?? time;
+  return chartAccent(order, song - offsetMs / 1000, kind);
 }
 
 async function beginRound() {
@@ -599,7 +603,8 @@ async function beginRound() {
   const audio = sound.unlock();
   const permission = controls.authorize();
   const order = orders[stage];
-  const buffer = sound.prepare(order.track, order.bars);
+  roundTrack = performanceTrack(order);
+  const buffer = sound.prepare(roundTrack, order.bars);
   resetFrame();
   pointer.reset();
   motion.reset();
@@ -644,7 +649,7 @@ function startPlaying() {
   el('calibration').hidden = true;
   el('pause').hidden = false;
   const order = orders[stage];
-  beatFeedback.reset(game.physics.state.time, { interrupted: true });
+  beatFeedback.reset(game.physics.state.time - offsetMs / 1000, { interrupted: true });
   if (game.snapshot().phase === 'settling') {
     phase = 'round';
     return;
@@ -652,7 +657,7 @@ function startPlaying() {
   countInOffset = game.physics.state.time;
   fullCountIn = countInOffset === 0;
   const lead = fullCountIn ? COUNT_IN_BEATS * order.beatLength : .025;
-  if (!sound.isRunning() || !sound.start(order.track, order.bars, countInOffset, lead)) {
+  if (!sound.isRunning() || !sound.start(roundTrack, order.bars, countInOffset, lead)) {
     pause(AUDIO_UNAVAILABLE, { needsAudio: true });
     return;
   }
@@ -673,8 +678,8 @@ function pause(reason, options) {
   phase = 'paused';
   sound.stop();
   for (const scored of game.interrupt().judgements) beatFeedback.acceptHit(scored);
-  beatFeedback.reset(game.physics.state.time, { interrupted: true });
-  discardSpecialCues(game.physics.state.time);
+  beatFeedback.reset(game.physics.state.time - offsetMs / 1000, { interrupted: true });
+  discardSpecialCues(game.physics.state.time - offsetMs / 1000);
   lastJudgement = undefined;
   lastImpact = undefined;
   pointer.reset();
@@ -696,7 +701,7 @@ async function resumeRound() {
   const audio = sound.unlock();
   const permission = controls.authorize();
   const order = orders[stage];
-  const [unlocked, ready, authorizedMode] = await Promise.all([audio, sound.prepare(order.track, order.bars), permission]);
+  const [unlocked, ready, authorizedMode] = await Promise.all([audio, sound.prepare(roundTrack, order.bars), permission]);
   if (token !== startToken) return;
   el('resume').disabled = false;
   if (document.hidden) return;
@@ -716,12 +721,12 @@ async function resumeRound() {
 function renderHud(snapshot) {
   const order = orders[stage];
   const settling = snapshot.phase === 'settling';
-  const preparing = shouldPrepareToServe(order, snapshot);
+  const preparing = shouldPrepareToServe(order, snapshot, offsetMs);
   text(el('round-score'), snapshot.score + toppingFeedback.snapshot().points);
   text(el('round-timer'), Math.ceil(settling ? snapshot.settleRemaining : snapshot.remaining));
   text(el('timer-unit'), settling ? '端稳' : '秒');
   el('round-timer').parentElement.dataset.urgent = String(snapshot.remaining <= 5);
-  text(el('round-count'), snapshot.count + ' / ' + order.target);
+  text(el('round-count'), order.hitTarget ? '命中 ' + snapshot.accentCount + '/' + order.hitTarget : snapshot.count + ' / ' + order.target);
   el('round-toss').hidden = !order.tossTarget;
   text(el('round-toss'), '轻颠 ' + snapshot.tossCount + '/' + order.tossTarget);
   const currentSection = Math.min(2, Math.floor((1 - snapshot.remaining / order.duration) * 3 + 1e-9));
@@ -971,7 +976,7 @@ function tapTopping(event) {
   const clickedAt = event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now;
   const songTime = sound.songTime(clickedAt);
   if (songTime === null) return;
-  const accepted = toppingFeedback.tap(songTime, toppingPrompt.id);
+  const accepted = toppingFeedback.tap(songTime - offsetMs / 1000, toppingPrompt.id);
   if (!accepted) return;
   pendingTopping = accepted;
   sound.judgement(accepted, toppingPrompt.at);
@@ -993,18 +998,19 @@ function showBeats(order, songTime, now) {
   const position = songTime / order.beatLength;
   const sustainProgress = showSustain(songTime, now);
   showSustainNote(order.sustainSections, position, sustainProgress);
-  const base = Math.floor(position + 1e-8);
-  const previousKind = order.cues[base];
+  const base = Math.floor(position * TICKS + 1e-8);
+  const previousKind = order.grid[base];
   const lateWindow = order.goodWindowMs / 1000 / order.beatLength;
   const recent = lastJudgement && now - lastJudgement.shownAt < 220 ? lastJudgement : null;
   for (const [kind, target] of Object.entries(beatTargets)) {
-    target.dataset.pulse = String(previousKind === kind && position - base < .18);
+    target.dataset.pulse = String(previousKind === kind && position - base / TICKS < .18);
     target.dataset.result = recent?.kind === kind ? recent.tier : '';
   }
   for (let offset = 0; offset < beatNodes.length; offset++) {
-    const index = base - 1 + offset;
-    const node = beatNodes[(index % beatNodes.length + beatNodes.length) % beatNodes.length];
-    const kind = order.cues[index];
+    const tick = base - TICKS + offset;
+    const index = tick / TICKS;
+    const node = beatNodes[(tick % beatNodes.length + beatNodes.length) % beatNodes.length];
+    const kind = order.grid[tick];
     const distance = index - position;
     const scored = recent?.beatId === index && recent.points > 0;
     const held = kind === 'sway' && order.sustainSections.some(({ startBeat, endBeat }) => index >= startBeat && index <= endBeat);
@@ -1019,8 +1025,7 @@ function showBeats(order, songTime, now) {
     node.style.setProperty('--travel', (scored ? 0 : Math.max(0, distance) / BEAT_LOOKAHEAD).toFixed(3));
     node.style.opacity = (scored ? 1 : Math.min(1, (BEAT_LOOKAHEAD - distance) * 2, 1 + distance / lateWindow)).toFixed(3);
   }
-  const near = Math.max(1, Math.ceil(position));
-  return order.cues[near] ? { distance: near - position, kind: order.cues[near] } : undefined;
+  return nextCue(order, position);
 }
 
 function countInFrame(now, elapsed) {
@@ -1043,7 +1048,7 @@ function countInFrame(now, elapsed) {
   } else if (fullCountIn) {
     text(countdown.lastElementChild, Math.min(COUNT_IN_BEATS, Math.ceil(remaining / order.beatLength)));
   }
-  const cue = beatHud.hidden ? undefined : showBeats(order, audible, now);
+  const cue = beatHud.hidden ? undefined : showBeats(order, audible - offsetMs / 1000, now);
   render.draw(game.physics.state, order.material, { cue, toppings });
 }
 
@@ -1067,7 +1072,9 @@ function playFrame(now, elapsed) {
     return;
   }
   accumulator += elapsed;
+  if (!recovering) input = roundMode === 'motion' ? motion.read(now) : pointer.read(now, clockAnchor);
   if (recovering) {
+    pointer.reset();
     game.discardInput();
     snapshot = game.snapshot();
     for (const scored of snapshot.judgements) beatFeedback.acceptHit(scored);
@@ -1075,8 +1082,8 @@ function playFrame(now, elapsed) {
     if (audible !== null && snapshot.phase === 'playing') {
       accumulator = Math.max(0, audible - game.physics.state.time);
       clockAnchor = now - audible * 1000;
-      beatFeedback.reset(audible);
-      discardSpecialCues(audible);
+      beatFeedback.reset(audible - offsetMs / 1000);
+      discardSpecialCues(audible - offsetMs / 1000);
     }
   }
   const peaks = {};
@@ -1096,20 +1103,19 @@ function playFrame(now, elapsed) {
       keepMotionPeaks(peaks, game.physics.state.events);
       for (const scored of snapshot.judgements) {
         const hitTime = sound.songTime(clockAnchor + scored.timingAt * 1000) ?? scored.timingAt;
-        const judgement = beatFeedback.acceptHit(scored, hitTime);
+        const judgement = beatFeedback.acceptHit(scored, hitTime - offsetMs / 1000);
         if (judgement) sound.judgement(judgement, judgement.beatId * order.beatLength);
       }
     }
     accumulator -= STEP_SECONDS;
   }
-  input = roundMode === 'motion' ? motion.read(now) : pointer.read(now);
   renderHud(snapshot);
   if (now - hitAt > 760) hit.hidden = true;
   let cue;
   if (snapshot.phase === 'playing') {
-    const performanceTime = audible ?? game.physics.state.time;
+    const performanceTime = (audible ?? game.physics.state.time) - offsetMs / 1000;
     if (!recovering && !beatHud.hidden) beatFeedback.sampleSustain(performanceTime, input.x);
-    const through = sound.songTime(clockAnchor + snapshot.timingThrough * 1000) ?? snapshot.timingThrough;
+    const through = (sound.songTime(clockAnchor + snapshot.timingThrough * 1000) ?? snapshot.timingThrough) - offsetMs / 1000;
     const judgements = beatFeedback.advance(performanceTime, { through, reportMisses: !recovering && !beatHud.hidden });
     for (const judgement of judgements) {
       if (judgement.type !== 'sustain') {
@@ -1217,7 +1223,17 @@ for (const kind of lessonTypes) el('lesson-' + kind).addEventListener('click', (
   render.reset();
   refreshLesson();
 });
-toppingTap.addEventListener('click', tapTopping);
+toppingTap.addEventListener('pointerdown', event => {
+  if (event.button === 0) tapTopping(event);
+});
+toppingTap.addEventListener('click', event => {
+  if (event.detail === 0) tapTopping(event);
+});
+el('offset-ms').addEventListener('input', event => {
+  offsetMs = normalizeOffset(event.target.value);
+  save('offsetMs', String(offsetMs));
+  refreshSettings();
+});
 el('retry').addEventListener('click', beginRound);
 el('next-stage').addEventListener('click', () => {
   if (!el('next-stage').hidden && isStageUnlocked(stage + 1)) showMap(stage + 1);

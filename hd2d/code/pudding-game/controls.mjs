@@ -2,12 +2,13 @@ export const MOTION_DENIED = '体感权限未获允许，已切到触屏。';
 const CALIBRATION_EXPIRED = '没有收到有效体感数据。可用触屏继续，也可重新校准。';
 
 export function preferredControl(saved, host = globalThis) {
-  if (saved === 'touch' || !host.DeviceMotionEvent || !host.isSecureContext || host.location?.protocol === 'file:') return 'touch';
-  if (saved === 'motion') return 'motion';
-  const touch = host.navigator?.maxTouchPoints > 0 || host.matchMedia?.('(pointer: coarse)').matches;
-  const mouse = host.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
-  const asksPermission = typeof host.DeviceMotionEvent.requestPermission === 'function';
-  return touch && (!mouse || asksPermission) ? 'motion' : 'touch';
+  return saved === 'motion' && host.DeviceMotionEvent && host.isSecureContext && host.location?.protocol !== 'file:'
+    ? 'motion' : 'touch';
+}
+
+export function normalizeOffset(value) {
+  const ms = Number(value);
+  return Number.isFinite(ms) ? Math.max(-150, Math.min(150, Math.round(ms / 10) * 10)) : 0;
 }
 
 export function createControlPreference(motion, { saved, host, remember, showNotice }) {

@@ -6,12 +6,24 @@ const MOTION_DECAY_SECONDS = 0.22;
 const ROLL_CENTER_SECONDS = 0.30;
 const MAX_TILT_SLOPE = 0.5; // sin(30 degrees)
 const SWING_HISTORY_MS = 240;
+export const STROKE_RESET_MS = 140;
+const STROKE_IDLE_MS = 60;
+const MIN_EXCURSION = .012;
 const clampCommand = value => Math.max(-1, Math.min(1, value));
 
-export function createPointerInput(surface, { maxWidth = Infinity, maxHeight = Infinity } = {}) {
+export function createPointerInput(surface, { maxWidth = Infinity, maxHeight = Infinity, captureStrokes = false } = {}) {
   let gesture = null;
+  let strokes = [];
+  let lastConsumed = -Infinity;
+  const noStrokes = Object.freeze([]);
 
   function reset() {
+    strokes = [];
+    lastConsumed = -Infinity;
+    releaseCapture();
+  }
+
+  function releaseCapture() {
     const pointerId = gesture?.id;
     gesture = null;
     if (pointerId !== undefined && surface.hasPointerCapture(pointerId)) {
@@ -20,7 +32,8 @@ export function createPointerInput(surface, { maxWidth = Infinity, maxHeight = I
   }
 
   surface.addEventListener('pointerdown', event => {
-    if (gesture || event.button !== 0 || !event.isPrimary) return;
+    if (event.button !== 0 || (!captureStrokes && (gesture || !event.isPrimary))) return;
+    if (gesture) releaseCapture();
     const { width, height } = surface.getBoundingClientRect();
     if (!width || !height) return;
     gesture = {
@@ -33,18 +46,51 @@ export function createPointerInput(surface, { maxWidth = Infinity, maxHeight = I
       width: Math.min(width, maxWidth),
       height: Math.min(height, maxHeight),
       started: false,
+      stroke: null,
       speedX: 0,
       speedY: 0
     };
     surface.setPointerCapture(event.pointerId);
   });
 
-  surface.addEventListener('pointermove', event => {
+  // Measure the raw excursion independently of the smoothed tray velocity.
+  // Keep its onset while accumulating enough distance to reject finger jitter.
+  function observeStroke(g, event) {
+    const dx = (event.clientX - g.previousX) / g.width;
+    const dy = (g.previousY - event.clientY) / g.height;
+    if (!dx && !dy) return;
+    const gap = event.timeStamp - g.lastMs;
+    const prev = g.stroke;
+    const turn = prev && (prev.x * dx + prev.y * dy <= 0);
+    if (!prev || gap >= STROKE_IDLE_MS || turn) {
+      const timeMs = gap >= STROKE_IDLE_MS ? event.timeStamp : g.lastMs;
+      g.stroke = { x: 0, y: 0, timeMs, sent: false };
+    }
+    const stroke = g.stroke;
+    stroke.x += dx;
+    stroke.y += dy;
+    if (stroke.sent || Math.max(Math.abs(stroke.x), Math.abs(stroke.y)) < MIN_EXCURSION) return;
+    const horizontal = Math.abs(stroke.x) > Math.abs(stroke.y);
+    if (!horizontal && stroke.y <= 0) return;
+    const strength = Math.max(Math.abs(stroke.x), Math.abs(stroke.y)) / (1.6 * Math.max(.004, (event.timeStamp - stroke.timeMs) / 1000));
+    if (strength < .14) {
+      g.stroke = null;
+      return;
+    }
+    stroke.sent = true;
+    const previousTime = strokes[strokes.length - 1]?.timeMs ?? lastConsumed;
+    if (stroke.timeMs - previousTime < STROKE_RESET_MS) return;
+    strokes.push({ pointerId: g.id, kind: horizontal ? 'sway' : 'toss', direction: horizontal ? Math.sign(stroke.x) : 1,
+      timeMs: stroke.timeMs, strength: Math.min(1, strength) });
+  }
+
+  function move(event) {
     if (gesture?.id !== event.pointerId) return;
+    if (captureStrokes) observeStroke(gesture, event);
     const dt = Math.max(0.004, (event.timeStamp - gesture.lastMs) / 1000);
     const x = (event.clientX - gesture.startX) / gesture.width;
     const y = (gesture.startY - event.clientY) / gesture.height;
-    if (Math.max(Math.abs(x), Math.abs(y)) >= 0.012) gesture.started = true;
+    if (Math.max(Math.abs(x), Math.abs(y)) >= MIN_EXCURSION) gesture.started = true;
     if (gesture.started) {
       const dx = (event.clientX - gesture.previousX) / gesture.width;
       const dy = (gesture.previousY - event.clientY) / gesture.height;
@@ -57,10 +103,16 @@ export function createPointerInput(surface, { maxWidth = Infinity, maxHeight = I
     gesture.previousX = event.clientX;
     gesture.previousY = event.clientY;
     gesture.lastMs = event.timeStamp;
-  });
+  }
+  surface.addEventListener('pointermove', move);
 
   function release(event) {
-    if (gesture?.id === event.pointerId) reset();
+    if (gesture?.id !== event.pointerId) return;
+    if (captureStrokes && event.type === 'pointerup' && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) move(event);
+    if (captureStrokes && event.type === 'pointercancel') {
+      strokes = strokes.filter(stroke => stroke.pointerId !== event.pointerId);
+    }
+    releaseCapture();
   }
   surface.addEventListener('pointerup', release);
   surface.addEventListener('pointercancel', release);
@@ -68,11 +120,29 @@ export function createPointerInput(surface, { maxWidth = Infinity, maxHeight = I
 
   return {
     reset,
-    read(nowMs) {
-      if (!gesture?.started) return NEUTRAL;
-      const age = Math.max(0, nowMs - gesture.lastMs) / 1000;
-      const decay = Math.exp(-age / 0.07);
-      return { x: gesture.speedX * decay, y: gesture.speedY * decay };
+    read(nowMs, anchorMs = 0) {
+      const decay = gesture?.started ? Math.exp(-Math.max(0, nowMs - gesture.lastMs) / 70) : 0;
+      const drive = decay ? { x: gesture.speedX * decay, y: gesture.speedY * decay } : NEUTRAL;
+      if (!captureStrokes) return drive;
+      // A short flick may start and end between paints. Give the tray one
+      // impulse in that case, without extending a held finger's velocity.
+      const recent = strokes[strokes.length - 1];
+      const impulse = !gesture && recent && nowMs - recent.timeMs < STROKE_RESET_MS
+        ? { x: recent.kind === 'sway' ? recent.direction * recent.strength : 0,
+            y: recent.kind === 'toss' ? recent.strength : 0 } : drive;
+      // A late but valid onset may still be crossing the movement threshold.
+      // Postpone its miss only; the chart window is checked against the onset.
+      const start = gesture?.stroke?.sent ? gesture.lastMs : gesture?.stroke?.timeMs ?? gesture?.lastMs;
+      const strokeFloor = start == null ? Infinity : (Math.max(start, nowMs - STROKE_IDLE_MS) - anchorMs) / 1000;
+      // Drain on the first fixed step, even if this frame has no step or several.
+      return { ...impulse, strokeFloor, takeStrokes() {
+        if (!strokes.length) return noStrokes;
+        lastConsumed = strokes[strokes.length - 1].timeMs;
+        const result = strokes;
+        strokes = [];
+        for (const stroke of result) stroke.time = (stroke.timeMs - anchorMs) / 1000;
+        return result;
+      } };
     }
   };
 }

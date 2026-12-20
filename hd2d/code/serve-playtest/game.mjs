@@ -45,12 +45,13 @@ export function createServeTray(material) {
 export function createServeGame({
   accentAt = null, duration = 25, target = 8, tossTarget = 0, material, holdUntilEnd = false,
   physics = createServeTray(material), allowMixedAxes = false, settleWindow = END_SETTLE_WINDOW_SECONDS,
-  gestureKinds = ['sway', 'toss'], actionTiming = false,
+  gestureKinds = ['sway', 'toss'], actionTiming = false, hitTarget = 0,
 } = {}) {
   if (!Number.isFinite(duration) || duration <= 0 || !Number.isInteger(target) || target <= 0
     || !Number.isInteger(tossTarget) || tossTarget < 0 || tossTarget > target) {
     throw new RangeError('Serve game requires a positive duration and valid whole-number rebound targets.');
   }
+  const requiredHits = actionTiming ? hitTarget : 0;
   const profile = dessertMaterial(material);
   const edgeLimit = profile?.edgeLimit ?? RISKS.edgeLimit;
   const leanLimit = profile?.leanLimit ?? RISKS.leanLimit;
@@ -95,7 +96,7 @@ export function createServeGame({
       count,
       target,
       tossCount,
-      accentCount: usedAccents.size,
+      accentCount: usedAccents.size, hitTarget: requiredHits,
       streak,
       bestStreak,
       remaining: Math.max(0, duration - physics.state.time),
@@ -206,28 +207,47 @@ export function createServeGame({
     const peak = peakTime?.();
     const at = Number.isFinite(peak) && peak >= timingAt && peak <= first.time ? peak : timingAt ?? first.time;
     const basePoints = qualityPoints(first, shape, state);
+    registerHit({ kind, direction, at: first.time, timingAt: at, basePoints }, false);
+  }
+
+  function registerStrokes(input, state) {
+    for (const { kind, direction, time, strength } of input.takeStrokes()) {
+      if (time < 0 || time >= duration || !(kind === 'sway' ? scoresSway : scoresToss)) continue;
+      const shape = kind === 'sway' ? SWAY : TOSS;
+      // Map finger speed onto the same quality curve without waiting for a spring peak.
+      const basePoints = qualityPoints({ value: shape.ideal * strength / .45 }, shape, state);
+      registerHit({ kind, direction, at: time, timingAt: time, basePoints }, true);
+    }
+  }
+
+  function registerHit(hit, touch) {
+    const { kind, timingAt: at, basePoints } = hit;
     score += basePoints;
     count++;
     if (kind === 'toss') tossCount++;
     if (holdUntilEnd) {
-      const section = Math.min(SONG_SECTIONS - 1, Math.floor(first.time * SONG_SECTIONS / duration));
+      const section = Math.min(SONG_SECTIONS - 1, Math.floor(hit.at * SONG_SECTIONS / duration));
       const nextSections = [...sections];
       nextSections[section]++;
       sections = Object.freeze(nextSections);
     }
-    const hit = { id: count, kind, direction, at: first.time, timingAt: at, basePoints };
-    if (actionTiming) {
+    hit.id = count;
+    if (actionTiming && !touch) {
       const candidates = [];
-      for (const time of at === first.time ? [at] : [at, first.time]) {
-        const accent = accentAt?.(time, kind);
-        if (accent?.id != null && Number.isFinite(accent.errorSeconds) && !usedAccents.has(accent.id)
-          && !waiting.some(entry => entry.winner?.accent.id === accent.id)) {
-          candidates.push({ accent, time, distance: Math.abs(accent.errorSeconds) });
+      for (const time of at === hit.at ? [at] : [at, hit.at]) {
+        // Keep the alternate in contention if another rebound wins the nearest note.
+        const nearest = accentAt?.(time, kind);
+        for (const accent of nearest?.fallback ? [nearest, nearest.fallback] : [nearest]) {
+          if (accent?.id != null && Number.isFinite(accent.errorSeconds) && !usedAccents.has(accent.id)
+            && !waiting.some(entry => entry.winner?.accent.id === accent.id)) {
+            candidates.push({ accent, time, distance: Math.abs(accent.errorSeconds) });
+          }
         }
       }
       waiting.push({ hit, candidates });
     } else {
-      scoreHit(hit, accentAt?.(at, kind));
+      const nearest = accentAt?.(at, kind);
+      scoreHit(hit, nearest?.fallback && usedAccents.has(nearest.id) ? nearest.fallback : nearest);
     }
     if (!holdUntilEnd && goalsMet()) phase = 'settling';
   }
@@ -347,16 +367,20 @@ export function createServeGame({
     const previous = phase === 'settling'
       ? { baseX: before.baseX, baseZ: before.baseZ, bodyHeight: before.bodyHeight }
       : null;
-    if (!previous) qualify(input, before.time, motionTiming);
+    const touch = typeof input.takeStrokes === 'function';
+    if (!previous && !touch) qualify(input, before.time, motionTiming);
     const state = physics.step(input);
     inspectRisk(state);
-    if (phase === 'playing') registerRebound(state);
+    if (phase === 'playing' && touch) registerStrokes(input, state);
+    else if (phase === 'playing') registerRebound(state);
     else if (phase === 'settling' && state.time <= deadline) {
       if (observeSteadiness) settle(input, previous, state);
       else settleSeconds = 0;
     }
     if (phase === 'playing' && state.time >= duration) {
-      if (holdUntilEnd && goalsMet()) {
+      if (holdUntilEnd && usedAccents.size < requiredHits) {
+        close('timeout', '踩拍不足，命中 ' + usedAccents.size + '/' + requiredHits);
+      } else if (holdUntilEnd && goalsMet()) {
         if (sections.some(hits => hits < sectionTarget)) {
           close('timeout', '回弹太集中，三段都要达到目标');
         } else {
@@ -368,7 +392,10 @@ export function createServeGame({
       }
     }
     if (phase === 'settling' && state.time >= deadline) close('timeout', '时间到了，盘子还没端稳');
-    if (actionTiming) resolveTiming(motionTiming, input.swingFloor);
+    if (actionTiming) {
+      resolveTiming(motionTiming, input.swingFloor);
+      if (touch) timingThrough = Math.min(timingThrough, input.strokeFloor);
+    }
     return snapshot();
   }
 

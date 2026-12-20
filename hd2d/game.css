@@ -892,3 +892,6 @@ button:focus-visible { outline-color: #7c4064; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   #result-dessert { animation: none; }
 }
+
+#offset-ms { width: 100%; height: 36px; margin: 0; accent-color: #a83962; }
+#offset-value { font-variant-numeric: tabular-nums; }
